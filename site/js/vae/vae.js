@@ -7,6 +7,8 @@
 (function () {
   'use strict';
 
+  // The ?v= this script was loaded with (stamped on deploy) is passed to the worker and its files.
+  const QS = (document.currentScript && new URL(document.currentScript.src).search) || '';
   let worker = null, info = null, chain = Promise.resolve();
   let listener = null;
 
@@ -18,7 +20,7 @@
 
   function getWorker() {
     if (!worker) {
-      worker = new Worker('js/vae/vae-worker.js');
+      worker = new Worker('js/vae/vae-worker.js' + QS);
       worker.onmessage = (e) => { if (listener) listener(e.data); };
       worker.onerror = (e) => { if (listener) listener({ type: 'error', message: e.message || 'The VAE worker failed to start.' }); };
     }
