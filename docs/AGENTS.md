@@ -39,7 +39,7 @@ All paths are relative to the repository root.
 | `docs/PLANNING_SUMMARY.md` | Team | Plan v3: mirrors `docs/Advanced AI Project.md` + literature-driven proposals. Update it when plans change |
 | `docs/AGENTS.md` | AI agents (this file) | Keep the status log (§9) current. It is not at the repo root, so harnesses that auto-load a root `AGENTS.md` won't find it; point them here |
 | `docs/CONSTITUTION.md` | Site, server and scripts (since 2026-12-10) | **Read before changing ids, presets, colours, the manifest/metrics schemas or the server API.** Genre/preset/method ids, the strength table, the adapter contract, honesty and privacy rules |
-| `site/` | Website (static, v2 since 2026-12-10) | Plain HTML/CSS/JS, no build. Read `site/README.md` first. `site/js/config.js` is the single source of genres, presets and methods (the server reads it too). `site/demo/audio/` publishes **credited GTZAN excerpts and model outputs** (user decision 2026-12-10: educational, labelled AI-generated, takedown on request). Never commit WAVs, checkpoints or training data |
+| `site/` | Website (static, v2 since 2026-12-10) | Plain HTML/CSS/JS, no build. Read `site/README.md` first. `site/js/config.js` is the single source of genres, presets and methods (the server reads it too). `site/demo/audio/` publishes **credited GTZAN excerpts and model outputs** (user decision 2026-12-10: educational, credited, takedown on request). Never commit WAVs, checkpoints or training data |
 | `server/` | Optional FastAPI model server + Colab notebook (since 2026-12-10) | ACE-Step 1.5 + LoRA, MusicGen-Melody and the VAE behind one contract (`server/README.md`). Settings in `presets.yaml`; the GPU backends were written from the libraries' docs and have **not been run on a GPU yet** |
 | `model/` | The team's VAE (training, evaluation, `vae/export_web.py`) | `model/README.md`. `model/runs/` is git-ignored; the site and server use `model/runs/demo/best.pt` |
 | `.github/workflows/pages.yml` | Deploys `site/` to GitHub Pages **only when a pull request into `prod` is merged** (user requirement, 2026-11-09). Runs on every push to `prod`; a `gate` job checks via the API that the pushed commit is a merged PR's `merge_commit_sha`, otherwise `deploy` is skipped with a notice. No build step, no path filter, no manual dispatch | Don't add other deploy triggers (e.g. `workflow_dispatch`, plain pushes) without asking. The static demo must stay deployable without model outputs |
@@ -93,7 +93,7 @@ Ask the user before creating environments, installing packages or downloading mo
   - `midi`: the in-browser MIDI pipeline (`site/js/midi/`), kept as a **baseline**.
 - **Views:** Studio (upload / demo clip → wheel → method → takes, A/B, downloads, detected-genre bars, style map) · Compare (gallery grid) · Models · Results (`demo/metrics.json`: chroma vs CLAP P(target)) · About (brief mapping, ethics, licences).
 - **Design:** the user asked to keep the look but make it contemporary (flat dark surfaces, hairline borders, Geist, calm light field whose palette follows the genre being heard). Chart colours follow the dataviz method: 3 model colours validated for colour-vision deficiency, one blue sequential ramp. The Grieg synth preview was removed.
-- **Constraints:** static on GitHub Pages; relative URLs only (`scripts/check_site.py`); the VAE and the MIDI pipeline need http(s), not `file://`; respect `prefers-reduced-motion`; every styled clip is labelled AI-generated; the privacy text must stay accurate (server runs upload the clip).
+- **Constraints:** static on GitHub Pages; relative URLs only (`scripts/check_site.py`); the VAE and the MIDI pipeline need http(s), not `file://`; respect `prefers-reduced-motion`; no "AI-generated" labels on the site (AI use is documented in the project docs, user decision 2026-12-10); the privacy text must stay accurate (server runs upload the clip).
 - **Rebuilding artefacts:** `python -m vae.export_web` (ONNX + `vae_meta.json`), `scripts/build_demo.py` (gallery MP3s, metrics, manifest), `scripts/check_site.py`.
 
 The guidance below still applies to the optional **local live mode** (upload → model server → result).
@@ -119,7 +119,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 5. **Presets:** button → `{prompt, strength, (lora)}` in `presets.yaml`. Keep the values editable, because the evaluation phase will tune them.
 6. **Jobs:** generation is slow, so use a queue (Gradio `queue()`, or a background task plus polling). Show progress, and cap uploads (e.g., ≤120 s, ≤20 MB).
 7. **Audio I/O:** decode with ffmpeg/torchaudio; resample to the model's rate (ACE-Step 48 kHz; Stable Audio 44.1 kHz); loudness-normalise outputs.
-8. **UI:** A/B player (original vs result), download button, the parameters used, and an **"AI-generated" label** on every output.
+8. **UI:** A/B player (original vs result), download button, the parameters used. *(Per-output "AI-generated" labels were dropped from the site on 2026-12-10: AI use is documented in the project docs.)*
 9. **Never** commit audio files or model weights. Delete uploads after processing unless history is explicitly in scope.
 
 ---
@@ -130,7 +130,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 2. Ask before installs, model downloads, `git` operations, sending audio to external APIs, and publishing anything.
 3. Don't edit `docs/Advanced AI Project.md` or files outside this repository without being asked.
 4. **No unverified citations.** Verify new references (§6) and mark vendor-only claims as such.
-5. Use copyrighted songs only on the user's machine. The one exception is the user's 2026-12-10 decision to publish the credited GTZAN gallery in `site/demo/audio/` (educational, labelled, takedown on request); don't publish other copyrighted audio without asking.
+5. Use copyrighted songs only on the user's machine. The one exception is the user's 2026-12-10 decision to publish the credited GTZAN gallery in `site/demo/audio/` (educational, credited, takedown on request); don't publish other copyrighted audio without asking.
 6. Report honestly: if something fails, say so and show the output.
 
 ---
@@ -255,3 +255,9 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
   - Demo-set means (12 directions, combined = harmonic mean of CLAP P(target) and chroma): VAE 0.30, ACE-Step 0.23, MusicGen 0.43.
   - **Not verified:** the ACE-Step and MusicGen backends on a real GPU (run the Colab notebook); listening quality.
   - Committed locally on `feature/site-v2`; not pushed (ask first).
+- **2026-12-10 (later): no "AI-generated" labels on the site** (user decision: the project already documents its AI use outside the site).
+  - Removed from the site: the Takes badge, the "AI" marks in Compare, the toast suffix, the download tooltip, the privacy-note sentence and the About bullet. Removed from the manifest credit and `scripts/build_demo.py`.
+  - `docs/CONSTITUTION.md` §5.1 updated.
+  - The GPU-server connection stays, and so do `server/` and the notebook.
+  - `model/runs/demo/best.pt` is now the user's original `best.pt.zip` (identical weights; `vae_meta.json` records its sha256 `96bb67e2…`).
+  - The user's model folders and zips hold outputs only: no LoRA weights, which the site doesn't need.

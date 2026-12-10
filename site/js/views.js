@@ -78,13 +78,6 @@
       meta.innerHTML = `<span>${notes}</span><span>sounds like ${fmt2(metric.clap_target)}</span>`;
     }
     c.appendChild(meta);
-    if (kind !== 'reference') {
-      const a = document.createElement('span');
-      a.className = 'ai-dot';
-      a.title = 'AI-generated';
-      a.textContent = 'AI';
-      c.appendChild(a);
-    }
     markButton(b, url);
     return c;
   }

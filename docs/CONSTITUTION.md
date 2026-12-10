@@ -120,7 +120,7 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
 
 ## 5. Honesty rules
 
-1. **Label every styled output "AI-generated"**, in the player and in the download name (`…_mindscape-<method>-<target>.wav`).
+1. **AI use is disclosed in the project documentation, not on the site** (user decision, 2026-12-10). The site does not label individual outputs; say plainly which model made a take (take names, Compare columns). Downloads are named `…_mindscape-<method>-<target>.wav`.
 2. **Privacy wording must be exact.** The VAE and the MIDI baseline run on the device, and uploads never leave it. Server methods send the upload to the server the user connected. The site must say which applies before a run.
 3. **Show caveats next to results:**
    - one clip per direction in the gallery;

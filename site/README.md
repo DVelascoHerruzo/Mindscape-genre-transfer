@@ -61,7 +61,7 @@ Rules that keep Pages working:
 
 - **Relative URLs only.** The site lives under `/Mindscape-genre-transfer/`, so `/js/app.js` would break while `js/app.js` works. `check_site.py` enforces this.
 - **No WAVs and nothing over 100 MB** in `site/`. Audio is MP3.
-- Merging `dev` → `prod` publishes the GTZAN gallery clips: they are credited and labelled, and get taken down on request.
+- Merging `dev` → `prod` publishes the GTZAN gallery clips: they are credited, and get taken down on request.
 
 One-time repository settings:
 - **Settings → Pages → Source:** GitHub Actions.

@@ -281,8 +281,7 @@ def main():
         "version": 2,
         "about": "Demo gallery for the Mindscape site. Built by scripts/build_demo.py; schema in docs/CONSTITUTION.md.",
         "credit": "Source and reference clips: GTZAN genre collection (G. Tzanetakis and P. Cook, 2002), "
-                  "used for non-commercial research and teaching; rights remain with the original rights holders. "
-                  "Every styled clip is AI-generated.",
+                  "used for non-commercial research and teaching; rights remain with the original rights holders.",
         "settings": {
             "vae": {"strength": 1.0, "style": "one real training piece (the most typical of the genre)", "vocoder": "Griffin-Lim"},
             "ace-step-lora": {"note": "Rendered by the team (ACE-Step 1.5 + LoRA); settings not stored with the files."},

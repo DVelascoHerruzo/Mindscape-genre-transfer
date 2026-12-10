@@ -456,7 +456,7 @@
           <span class="take-main"><span class="take-name">${takeLabel(t)}</span>
           <span class="take-meta">${t.kind === 'gallery' ? 'pre-rendered by the team' : (t.where || 'live') + (t.seconds ? ` · ${t.seconds.toFixed(1)} s` : '')}</span></span>
         </button>
-        <a class="icon-btn take-dl" aria-label="Download ${takeLabel(t)}" title="Download (AI-generated)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/></svg></a>`;
+        <a class="icon-btn take-dl" aria-label="Download ${takeLabel(t)}" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/></svg></a>`;
       $('.take-play', li).addEventListener('click', () => {
         state.method = t.method;
         state.target = t.target;
@@ -503,7 +503,7 @@
     btn.dataset.connect = plan.connect ? '1' : '';
     const mini = $('#runWhere').dataset.mini;
     $('#runWhere').textContent = mini || plan.where || '';
-    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen only run on a GPU server you connect, which receives the clip. Every styled clip is AI-generated.';
+    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen only run on a GPU server you connect, which receives the clip.';
   }
 
   function setBusy(label, fraction) {
@@ -567,7 +567,7 @@
       syncSelection();
       await listen();
       if (!player.playing) player.play();
-      toast(`${takeLabel(take)} is ready (AI-generated).`);
+      toast(`${takeLabel(take)} is ready.`);
     } catch (e) {
       console.error(e);
       setBusy(false);

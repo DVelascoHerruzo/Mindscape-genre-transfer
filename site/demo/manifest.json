@@ -1,7 +1,7 @@
 {
  "version": 2,
  "about": "Demo gallery for the Mindscape site. Built by scripts/build_demo.py; schema in docs/CONSTITUTION.md.",
- "credit": "Source and reference clips: GTZAN genre collection (G. Tzanetakis and P. Cook, 2002), used for non-commercial research and teaching; rights remain with the original rights holders. Every styled clip is AI-generated.",
+ "credit": "Source and reference clips: GTZAN genre collection (G. Tzanetakis and P. Cook, 2002), used for non-commercial research and teaching; rights remain with the original rights holders.",
  "settings": {
   "vae": {
    "strength": 1.0,
