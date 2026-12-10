@@ -1,0 +1,37 @@
+# Server-only settings (docs/CONSTITUTION.md §3). Genres, presets and the strength -> parameter
+# mapping live in site/js/config.js, which the server reads too. Override any value without
+# editing this file: MINDSCAPE_PRESETS=/path/to/local.yaml (merged on top), as the Colab notebook does.
+
+seconds: 30            # audio sent to each model (uploads are cut to config.js limits.max_seconds)
+
+# Text that describes each target genre. ACE-Step uses it as the Cover caption and MusicGen as its
+# text prompt; a user's prompt is appended. Tune them in the evaluation, then record what you used.
+captions:
+  classical: "classical music, orchestral strings and piano, concert hall, no drums"
+  jazz: "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums"
+  metal: "heavy metal, distorted electric guitars, fast double kick drums, aggressive"
+  pop: "modern pop, catchy, punchy drums, bright synths and bass, polished production"
+
+vae:
+  checkpoint: model/runs/demo/best.pt   # relative to the repository root (or MINDSCAPE_VAE_CKPT)
+  style: medoid                         # medoid = the genre's most typical training piece; average = centroid
+  vocoder: auto                         # auto = BigVGAN if downloaded (python -m vae.vocoder --download), else Griffin-Lim
+
+musicgen:
+  model: facebook/musicgen-melody       # weights CC BY-NC 4.0 (non-commercial)
+
+ace-step-lora:
+  project_root: ACE-Step-1.5            # the ACE-Step 1.5 checkout (or ACESTEP_ROOT)
+  config_path: acestep-v15-turbo        # turbo DiT, 8 steps
+  inference_steps: 8
+  shift: 3.0                            # the docs' value for turbo
+  offload_to_cpu: true                  # recommended below 20 GB of VRAM (Colab T4 = 16 GB)
+  init_llm: false                       # Cover skips the LM planner
+  lora:
+    scale: 1.0                          # 0..1
+    paths:                              # PEFT folders (adapter_config.json + adapter_model.safetensors)
+      all: null                         # one adapter for every genre, or set one per genre below
+      classical: null
+      jazz: null
+      metal: null
+      pop: null

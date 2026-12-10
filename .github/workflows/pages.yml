@@ -5,7 +5,7 @@
 #   2. The "gate" job checks that the pushed commit is the merge commit of a merged PR whose base is prod.
 #      Direct pushes to prod fail that check, and the deploy job is skipped (a notice explains why).
 #   3. The "deploy" job uploads site/ exactly as it is and publishes it. There is no build step:
-#      the static demo (browser-synth preview + manifest) deploys even before any model outputs exist.
+#      site/ is self-contained: the VAE (ONNX), the demo gallery (MP3) and metrics are committed in it.
 #
 # One-time setup (repo settings): Settings -> Pages -> Source: "GitHub Actions", and
 # Settings -> Environments -> github-pages -> Deployment branches must allow "prod".

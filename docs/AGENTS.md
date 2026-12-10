@@ -1,6 +1,6 @@
 # AGENTS.md: Genre-Transfer Web App (guide for AI agents)
 
-> Scope: this whole repository, i.e. the `Advanced AI Project/` folder (the git root). This file lives in `docs/`. Read fully before acting. Last updated 2026-11-09.
+> Scope: this whole repository, i.e. the `Advanced AI Project/` folder (the git root). This file lives in `docs/`. Read fully before acting. Last updated 2026-12-10 (site v2: see §4 and §9).
 > **Layout changed on 2026-11-09:** the project moved out of `Advanced AI/Project/` into its own folder, and the review files were renamed (see §1). Older notes and memories may still use the old paths. The status log (§9) keeps the old names as history.
 > The `AGENTS.md` in the sibling `Advanced AI/` folder belongs to Assignment I (YOLO object detection) and does not apply here.
 
@@ -38,7 +38,10 @@ All paths are relative to the repository root.
 | `docs/LIT_REVIEW_SUMMARY.md` | Team (quick reference) | Condensed version of the review. **Update it whenever the full review changes**, and add no claims that aren't in the full review |
 | `docs/PLANNING_SUMMARY.md` | Team | Plan v3: mirrors `docs/Advanced AI Project.md` + literature-driven proposals. Update it when plans change |
 | `docs/AGENTS.md` | AI agents (this file) | Keep the status log (§9) current. It is not at the repo root, so harnesses that auto-load a root `AGENTS.md` won't find it; point them here |
-| `site/` | Demo website (static) | Plain HTML/CSS/JS, no build. Read `site/README.md` before editing. Real audio goes in `site/demo/` and is listed in `site/demo/manifest.json`. Never commit copyrighted audio |
+| `docs/CONSTITUTION.md` | Site, server and scripts (since 2026-12-10) | **Read before changing ids, presets, colours, the manifest/metrics schemas or the server API.** Genre/preset/method ids, the strength table, the adapter contract, honesty and privacy rules |
+| `site/` | Website (static, v2 since 2026-12-10) | Plain HTML/CSS/JS, no build. Read `site/README.md` first. `site/js/config.js` is the single source of genres, presets and methods (the server reads it too). `site/demo/audio/` publishes **credited GTZAN excerpts and model outputs** (user decision 2026-12-10: educational, labelled AI-generated, takedown on request). Never commit WAVs, checkpoints or training data |
+| `server/` | Optional FastAPI model server + Colab notebook (since 2026-12-10) | ACE-Step 1.5 + LoRA, MusicGen-Melody and the VAE behind one contract (`server/README.md`). Settings in `presets.yaml`; the GPU backends were written from the libraries' docs and have **not been run on a GPU yet** |
+| `model/` | The team's VAE (training, evaluation, `vae/export_web.py`) | `model/README.md`. `model/runs/` is git-ignored; the site and server use `model/runs/demo/best.pt` |
 | `.github/workflows/pages.yml` | Deploys `site/` to GitHub Pages **only when a pull request into `prod` is merged** (user requirement, 2026-11-09). Runs on every push to `prod`; a `gate` job checks via the API that the pushed commit is a merged PR's `merge_commit_sha`, otherwise `deploy` is skipped with a notice. No build step, no path filter, no manual dispatch | Don't add other deploy triggers (e.g. `workflow_dispatch`, plain pushes) without asking. The static demo must stay deployable without model outputs |
 | `Mindscape-genre-transfer/` | Untracked stray folder: an empty clone of the repo (`.git` only, nothing checked out) | Not part of the project. Don't commit it or work in it; ask the user before deleting it |
 | `Group Project - Advanced_AI .pdf` (user's files, not in folder) | Brief | Project II = "Exploring Transfer Style in Music Generation". Deliverables: written document, code, presentation. Its sections 3 and 4 have headings copied from Project I; follow the bullet contents |
@@ -81,20 +84,17 @@ Ask the user before creating environments, installing packages or downloading mo
 
 ## 4. Web application guidance (started 2026-11-09)
 
-**Current implementation: static demo site in `site/`.** It is the user's chosen direction: local hosting, GitHub-Pages style.
+**Current implementation (v2, 2026-12-10): one site, three genre-transfer models + a baseline.** Rules and vocabulary: `docs/CONSTITUTION.md`; developer guide: `site/README.md`.
 
-- **Files:** `index.html`; `css/style.css`; `js/background.js` (animated lights), `js/audio-core.js` (shared Web Audio graph), `js/synth.js` (browser-synth preview), `js/player.js` (manifest-based player with crossfades), `js/wheel.js` (SVG style wheel), `js/app.js` (UI wiring); `demo/manifest.json`.
-- **Uploads are transformed in the browser by the MIDI pipeline** in `js/midi/` (user's architecture, 2026-11-10). Each upload goes through four stages: Basic Pitch transcription (module worker) → analysis (beats, key, chords, melody) → genre arranger (`genres.js` recipes, with Magenta Coconet / DrumsRNN / GrooVAE / ImprovRNN at Bold) → offline soundfont render. All 8 wheel genres are active. Renders are cached per genre × preset and plugged into the player as `outputs.midi[genre][preset]` blob URLs. Details: `site/README.md` § "The MIDI pipeline". Models and samples load from CDNs (jsDelivr, storage.googleapis.com, gleitz.github.io); the pipeline needs http(s), not `file://`.
-- **Design language** (user-specified):
-  - layout modelled on the *Pocket Bard* app: now-playing pill, transport with a play orb, a radial style wheel (outer ring = genres, inner ring = strength presets), sliders, bottom sheet;
-  - look: **"mindscape" liquid glass**: frosted translucent panels over slowly moving audio-reactive lights;
-  - colour themes (user-specified): **green & black** = normal state (original audio; the site starts here), **black & white** = Classical, **red & black** = Rock;
-  - simple but interesting. Keep to that.
-- **Constraints:**
-  - It must keep working from `file://` (classic scripts, built-in manifest fallback) and on GitHub Pages (static only).
-  - Live transforms need a local model server and stay optional.
-  - Respect `prefers-reduced-motion`.
-- **Real outputs:** add audio under `site/demo/audio/` and entries in `manifest.json` (format in `site/README.md`). Only our own or CC-licensed source audio; styled outputs are labelled AI-generated in the UI.
+- **Genres:** classical, jazz, metal, pop (12 directions), the four the team's models share. **Strength:** Subtle / Balanced / Bold, mapped per model in `site/js/config.js`.
+- **Methods:**
+  - `vae`: the team's model; **runs in the browser** (`site/js/vae/`, ONNX Runtime Web 1.31.1 in a Web Worker, mel + Griffin-Lim ported from `model/vae/`, parity-checked by `scripts/parity/`);
+  - `ace-step-lora` and `musicgen`: run only on a connected **GPU model server** (`server/`, Colab notebook + Cloudflare tunnel); without one, the pre-rendered gallery plays;
+  - `midi`: the in-browser MIDI pipeline (`site/js/midi/`), kept as a **baseline**.
+- **Views:** Studio (upload / demo clip → wheel → method → takes, A/B, downloads, detected-genre bars, style map) · Compare (gallery grid) · Models · Results (`demo/metrics.json`: chroma vs CLAP P(target)) · About (brief mapping, ethics, licences).
+- **Design:** the user asked to keep the look but make it contemporary (flat dark surfaces, hairline borders, Geist, calm light field whose palette follows the genre being heard). Chart colours follow the dataviz method: 3 model colours validated for colour-vision deficiency, one blue sequential ramp. The Grieg synth preview was removed.
+- **Constraints:** static on GitHub Pages; relative URLs only (`scripts/check_site.py`); the VAE and the MIDI pipeline need http(s), not `file://`; respect `prefers-reduced-motion`; every styled clip is labelled AI-generated; the privacy text must stay accurate (server runs upload the clip).
+- **Rebuilding artefacts:** `python -m vae.export_web` (ONNX + `vae_meta.json`), `scripts/build_demo.py` (gallery MP3s, metrics, manifest), `scripts/check_site.py`.
 
 The guidance below still applies to the optional **local live mode** (upload → model server → result).
 
@@ -130,7 +130,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 2. Ask before installs, model downloads, `git` operations, sending audio to external APIs, and publishing anything.
 3. Don't edit `docs/Advanced AI Project.md` or files outside this repository without being asked.
 4. **No unverified citations.** Verify new references (§6) and mark vendor-only claims as such.
-5. Use copyrighted songs only on the user's machine. Demo material should be the user's own or Creative Commons.
+5. Use copyrighted songs only on the user's machine. The one exception is the user's 2026-12-10 decision to publish the credited GTZAN gallery in `site/demo/audio/` (educational, labelled, takedown on request); don't publish other copyrighted audio without asking.
 6. Report honestly: if something fails, say so and show the output.
 
 ---
@@ -227,3 +227,31 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
     - Coconet, DrumsRNN, GrooVAE and ImprovRNN all ran; MP3 (192 kbps) and MIDI downloads are valid; A/B keeps the position; 0 console errors; `file://` falls back with a message.
   - Not verified: musical quality by ear (needs a human listener).
   - The plan documents (`PLANNING_SUMMARY.md`, the reviews) still describe the audio-diffusion plan and were not changed. Nothing committed.
+- **2026-12-10: site v2: three models, connectable server, GitHub Pages** (user request: rework the site around the three models, using the Project II brief; plan approved in plan mode).
+  - User decisions:
+    - a connectable GPU server (FastAPI + Colab) for ACE-Step and MusicGen;
+    - public defaults, configurable in one presets file;
+    - publish the GTZAN gallery, credited;
+    - keep the look but modernise it;
+    - keep the MIDI pipeline as a 4th "baseline" method.
+  - New:
+    - `docs/CONSTITUTION.md`;
+    - `model/vae/export_web.py` → `site/models/vae/` (ONNX, 32 MB);
+    - `site/js/vae/` (the in-browser VAE);
+    - `site/js/config.js`, `server.js`, `views.js`, `charts.js`, and rewritten `app.js`, `index.html`, `css/style.css`, `player.js`, `background.js`, `audio-core.js` (`synth.js` removed);
+    - `scripts/build_demo.py` (44 MP3s, `metrics.json` with the CLAP judge, `manifest.json`);
+    - `scripts/parity/`, `scripts/check_site.py`;
+    - `server/` (app, backends vae/musicgen/acestep/mock, `presets.yaml`, README, Colab notebook);
+    - `.github/workflows/site-check.yml` (PRs only).
+  - `static.yml` deleted: it deployed the repo root (no `index.html`) on every push to `dev`.
+  - Verified:
+    - model unit tests (91 OK, 6 skipped);
+    - ONNX vs PyTorch (≤ 1.7e-6);
+    - JS vs PyTorch parity: mel 7.4e-4, transfer 3.7e-5, seeded vocoder exact to 2.1e-4;
+    - the server on CPU with the VAE plus mock GPU backends (auth, CORS + PNA preflight, jobs, cleanup);
+    - headless Chrome at 1440 px and 390 px: gallery playback and A/B keeping position, VAE on a demo clip and on an upload, MIDI baseline, server jobs through the site, all five views, no horizontal overflow, 0 console errors;
+    - `check_site.py` passes.
+  - A broken model download on a cold cache made the worker retry downloads (3 attempts), and the Studio now starts the analysis without waiting for the audio element.
+  - Demo-set means (12 directions, combined = harmonic mean of CLAP P(target) and chroma): VAE 0.30, ACE-Step 0.23, MusicGen 0.43.
+  - **Not verified:** the ACE-Step and MusicGen backends on a real GPU (run the Colab notebook); listening quality.
+  - Committed locally on `feature/site-v2`; not pushed (ask first).

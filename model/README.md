@@ -68,6 +68,29 @@ To hear inputs and outputs side by side: `python runs/listen/make_listen.py`, th
 
 Tune on the validation split. The four-genre runs were scored on `--split test` once, on 2026-12-10; the two-genre runs never were.
 
+### Export for the website
+
+The site runs this VAE in the browser. `vae.export_web` writes two ONNX graphs (opset 17, dynamic
+batch) and the metadata the JavaScript port needs:
+- normalisation;
+- centroids and example styles;
+- the sparse Slaney mel filterbank;
+- STFT and window constants;
+- a 2-D PCA of the style space;
+- the checkpoint's sha256.
+
+It also checks ONNX Runtime against PyTorch (max abs error < 1e-4).
+
+```bash
+python -m vae.export_web --checkpoint runs/demo/best.pt --out ../site/models/vae
+```
+
+`runs/demo/best.pt` is the four-genre checkpoint the site and the model server use (not in git; the
+server and the Colab notebook expect it there). If a download unpacked it into a folder, zip that
+folder back: a torch checkpoint is a zip of `best/data.pkl`, `best/data/…`. The notebook does this
+for you. `scripts/parity/vae_parity.py` then checks the JavaScript mel, transfer and vocoder
+against this package. On a 29 s clip, the mel error was 7e-4 and the transfer error 4e-5.
+
 ## Files
 
 | File | What it does |
@@ -82,6 +105,7 @@ Tune on the validation split. The four-genre runs were scored on `--split test` 
 | `vae/vocoder.py`, `third_party/bigvgan/` | Mel -> audio: BigVGAN v2 (vendored inference code, imports adjusted) or Griffin-Lim |
 | `vae/baselines.py`, `vae/probe.py`, `vae/evaluate.py` | Evaluation |
 | `vae/judges.py` | Rebuild ceilings and the blur-robust second judge |
+| `vae/export_web.py` | ONNX + `vae_meta.json` for the website (`site/models/vae/`) |
 
 `data/` and `runs/` are ignored by git.
 

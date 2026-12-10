@@ -1,754 +1,699 @@
-/* App wiring: state, wheel, sliders, transport, tracks, model sheet, toasts. */
+/* Mindscape site: routing, the Studio (clip × target × strength × method → takes) and the server dialog.
+   Vocabulary and rules: docs/CONSTITUTION.md. Data: js/config.js, demo/manifest.json, demo/metrics.json. */
 (function () {
   'use strict';
 
-  /* Live mode (later): base URL of the local model server, e.g. 'http://localhost:8000'.
-     Static hosting (GitHub Pages) cannot run models, so the demo keeps this null and
-     plays pre-rendered outputs listed in demo/manifest.json. */
-  const API_BASE = null;
+  const CFG = window.MS_CONFIG;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const DESKTOP_MQ = window.matchMedia('(min-width: 1100px)'); // must match css/style.css
+  const VIEWS = ['studio', 'compare', 'models', 'results', 'about'];
+  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, midi: 0 };
+  const player = window.MSPlayer;
 
-  // Outer ring order: calm genres on one side, loud on the other; Classical and Rock meet at the seam.
-  // Every genre has a recipe in js/midi/genres.js; colours pair with js/background.js PALETTES.
-  const GENRES = [
-    { id: 'classical', label: 'Classical', accent: '#f2f2f2', accent2: '#9a9a9a', palette: 'mono' }, // black & white
-    { id: 'jazz', label: 'Jazz', accent: '#ffc247', accent2: '#ffe3a3', palette: 'jazz' },
-    { id: 'ambient', label: 'Ambient', accent: '#5b8cff', accent2: '#b8ccff', palette: 'ambient' },
-    { id: 'lofi', label: 'Lo-fi', accent: '#b48cff', accent2: '#dccbff', palette: 'lofi' },
-    { id: 'pop', label: 'Pop', accent: '#ff4fa3', accent2: '#ffb3d6', palette: 'pop' },
-    { id: 'electronic', label: 'Electronic', accent: '#19e6ff', accent2: '#a6f6ff', palette: 'electronic' },
-    { id: 'metal', label: 'Metal', accent: '#ff7a1a', accent2: '#ffc08a', palette: 'metal' },
-    { id: 'rock', label: 'Rock', accent: '#ff2a3d', accent2: '#ff8a8a', palette: 'rock' }, // red & black
-  ];
-  // The built-in browser-synth preview only has these two arrangements.
-  const SYNTH_GENRES = ['classical', 'rock'];
-  const PRESETS = [
-    { id: 'subtle', label: 'Subtle', value: 0.25 },
-    { id: 'balanced', label: 'Balanced', value: 0.55 },
-    { id: 'bold', label: 'Bold', value: 0.85 },
-  ];
-  const MODELS = {
-    midi: { label: 'MIDI pipeline', short: 'MIDI', note: 'Basic Pitch transcribes the audio to MIDI, a genre arranger rewrites it (with Magenta Coconet, DrumsRNN, GrooVAE and ImprovRNN at Bold) and a soundfont sampler renders it back to audio, all in your browser.' },
-    synth: { label: 'Browser preview', short: 'Preview', note: 'Synthesised live in your browser to show style switching. Not a model output.' },
-    'ace-step': { label: 'ACE-Step 1.5 Cover', short: 'ACE-Step', note: 'Pre-trained diffusion transformer, Cover task. Strength sets how much of the original structure is kept.' },
-    'ace-step-lora': { label: 'ACE-Step + LoRA', short: 'LoRA', note: 'Cover with our per-genre LoRA adapter (M2), fine-tuned on our classical and rock clips.' },
-    'mel-ae': { label: 'Mel-AE (ours)', short: 'Mel-AE', note: 'Our autoencoder (M1): shared encoder, one decoder per genre, BigVGAN vocoder.' },
-  };
-  // The site's normal state (hearing the original): green & black.
-  const ORIGINAL_THEME = { accent: '#2ee59d', accent2: '#a8ffd8', palette: 'green' };
-  const DEFAULT_MANIFEST = {
-    tracks: [{
-      id: 'mountain-king',
-      type: 'synth',
-      title: 'In the Hall of the Mountain King',
-      artist: 'E. Grieg · browser preview',
-      length: '16 s loop',
-      license: 'Public-domain composition (Grieg, Peer Gynt, 1875), synthesised live in your browser. Not a model output.',
-    }],
-  };
+  const genre = (id) => CFG.genres.find((g) => g.id === id);
+  const method = (id) => CFG.methods.find((m) => m.id === id);
+  const preset = (id) => CFG.presets.find((p) => p.id === id);
+  const isServerMethod = (id) => method(id).runs.includes('server') && !method(id).runs.includes('browser');
 
-  const $ = (id) => document.getElementById(id);
-  const root = document.documentElement;
-  const app = $('app');
   const state = {
-    tracks: [], index: 0,
-    genre: 'classical', preset: 'balanced', strength: 0.55, mood: 0.5,
-    ab: 'original', // start in the normal (green) state; picking a style switches to styled
-    model: 'synth', prompt: '',
-    autoOriginal: false, // true when we fell back to the original because no styled output existed
+    view: 'studio',
+    clip: null,          // { id, kind, name, file, url, buffer, duration, demo, genre, analysis, analysing, midiJob }
+    target: 'jazz',
+    preset: 'balanced',
+    method: 'vae',
+    ab: 'original',
+    takes: [],           // { key, clipId, method, target, preset, variant, url, blob, kind: live|gallery, seconds, ext }
+    current: null,       // the take heard as "Styled"
+    busy: false,
+    owner: 'studio',
+    manifest: null,
+    metrics: null,
+    vaeMeta: null,
+    moved: null,         // { point, moved, target } from the last VAE render
   };
-  // Wide screens get the three-column layout (must match the CSS breakpoint).
-  const desktopMQ = window.matchMedia('(min-width: 1100px)');
-  const isDesktop = () => desktopMQ.matches;
+  let clipCounter = 0;
 
-  /* ---------- helpers ---------- */
-  const store = {
-    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) {
-      try {
-        if (v === null) window.localStorage.removeItem(k);
-        else window.localStorage.setItem(k, v);
-      } catch (e) { /* storage unavailable: favourites just won't persist */ }
-    },
-  };
-  let toastTimer = 0;
+  /* ---------------- helpers ---------------- */
   function toast(msg, ms) {
-    const t = $('toast');
-    const sheet = $('sheet');
-    // On phones, sit above the model sheet when it is open, so the two never overlap.
-    t.style.bottom = !isDesktop() && sheet.classList.contains('is-open') ? (sheet.offsetHeight + 22) + 'px' : '';
+    const t = $('#toast');
     t.textContent = msg;
-    t.classList.add('is-visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('is-visible'), ms || 3400);
+    t.classList.add('is-on');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove('is-on'), ms || 4200);
   }
-  const genreById = (id) => GENRES.find((g) => g.id === id);
-  const presetById = (id) => PRESETS.find((p) => p.id === id);
-  const nearestPreset = (v) => PRESETS.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a));
-  const currentTrack = () => state.tracks[state.index];
-  function modelsFor(track) {
-    if (!track) return [];
-    if (track.type === 'synth') return ['synth'];
-    return Object.keys(track.outputs || {}).filter((k) => MODELS[k]);
-  }
-  const hasStyled = (track) => modelsFor(track).length > 0;
-  const moodLabel = (v) => (v < 0.34 ? 'Dark' : v > 0.66 ? 'Bright' : 'Neutral');
-  /* Pipeline uploads render each genre × strength on demand; until it is ready we keep playing the original. */
-  const styledPending = (track) => !!(track && track.job && !track.error && state.ab === 'styled' && !track.job.get(state.genre, state.preset));
-  const playerState = () => ({
-    style: state.genre, strength: state.strength, preset: state.preset, model: state.model,
-    ab: styledPending(currentTrack()) ? 'original' : state.ab,
-  });
-  function setSlider(id, value) {
-    const el = $(id);
-    el.value = value;
-    el.style.setProperty('--val', value + '%');
+  const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const slug = (s) => (s || 'clip').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'clip';
+  const repoUrl = (path) => CFG.repo + (path ? '/blob/prod/' + path : '');
+
+  async function decodeBlob(blob) {
+    const ab = await blob.arrayBuffer();
+    const ctx = new OfflineAudioContext(2, 1, 44100);
+    try { return await ctx.decodeAudioData(ab); }
+    catch (e) { throw new Error('Could not decode this file. Try an MP3 or WAV.'); }
   }
 
-  /* ---------- wheel ---------- */
-  const wheel = window.GTWheel($('wheel'), {
-    genres: GENRES,
-    presets: PRESETS,
-    onGenre: selectGenre,
-    onPreset: (id) => selectPreset(id),
-    onCenter: () => setAB(state.ab === 'styled' ? 'original' : 'styled'),
-  });
+  function bufferSlice(buffer, seconds) {
+    const len = Math.min(buffer.length, Math.round(seconds * buffer.sampleRate));
+    const out = new AudioBuffer({ numberOfChannels: buffer.numberOfChannels, length: len, sampleRate: buffer.sampleRate });
+    for (let c = 0; c < buffer.numberOfChannels; c++) out.copyToChannel(buffer.getChannelData(c).subarray(0, len), c);
+    return out;
+  }
 
-  function selectGenre(id) {
-    const g = genreById(id);
-    if (!g) return;
-    if (g.soon) {
-      toast(`${g.label} comes after Classical and Rock.`);
-      return;
+  function monoBuffer(wav, rate) {
+    const b = new AudioBuffer({ numberOfChannels: 1, length: wav.length, sampleRate: rate });
+    b.copyToChannel(wav, 0);
+    return b;
+  }
+
+  /* ---------------- routing ---------------- */
+  function route() {
+    const h = location.hash.replace(/^#/, '').split(/[&?]/)[0];
+    const view = VIEWS.includes(h) ? h : 'studio';
+    state.view = view;
+    document.body.dataset.view = view;
+    $$('.view').forEach((v) => { v.hidden = v.dataset.view !== view; });
+    $$('[data-nav]').forEach((a) => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    window.MSCharts.hideTip();
+    if (view !== 'studio' && view !== 'compare') { /* reading pages keep playing */ }
+    if (h && VIEWS.includes(h)) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  }
+
+  /* ---------------- palette ---------------- */
+  function applyTheme() {
+    const heard = state.ab === 'styled' && state.current ? genre(state.current.target) : null;
+    const g = heard || CFG.original;
+    window.MSBackground.setPalette(g.palette);
+    document.documentElement.style.setProperty('--accent', g.accent);
+    document.body.dataset.theme = heard ? heard.id : 'original';
+  }
+
+  /* ---------------- wheel ---------------- */
+  let wheel = null;
+  function buildWheel() {
+    wheel = window.MSWheel($('#wheel'), {
+      genres: CFG.genres.map((g) => ({ id: g.id, label: g.label })),
+      presets: CFG.presets.map((p) => ({ id: p.id, label: p.label })),
+      onGenre: (id) => { state.target = id; syncSelection(); },
+      onPreset: (id) => { state.preset = id; syncSelection(); },
+      onCenter: () => setAB(state.ab === 'styled' ? 'original' : 'styled'),
+    });
+    wheel.setGenre(state.target, true);
+    wheel.setPreset(state.preset);
+  }
+
+  /* ---------------- methods ---------------- */
+  function methodStatus(id) {
+    const m = method(id);
+    if (m.runs.includes('browser')) {
+      const ok = id === 'vae' ? window.MSVae.supported() : (window.GTPipeline ? window.GTPipeline.supported() : { ok: false, reason: 'Not loaded.' });
+      return ok.ok ? { cls: 'ok', text: 'In your browser' } : { cls: 'off', text: 'Unavailable here', reason: ok.reason };
     }
-    state.genre = id;
-    wheel.setGenre(id);
-    ensureStyled();
-    push();
+    const S = window.MSServer;
+    if (S.status === 'online') {
+      const h = S.health.models && S.health.models[id];
+      if (h && h.ready) return { cls: 'ok', text: (h.detail || '').startsWith('mock') ? 'Server (mock)' : 'On GPU server' };
+      return { cls: 'warn', text: h ? 'Server: not ready' : 'Not on this server', reason: h && h.reason };
+    }
+    return { cls: 'off', text: 'Needs GPU server' };
   }
 
-  /* Touching a style control means "let me hear the style". */
-  function ensureStyled() {
-    if (state.ab === 'original' && hasStyled(currentTrack())) {
-      state.ab = 'styled';
-      state.autoOriginal = false;
+  function buildMethods() {
+    const host = $('#methods');
+    host.innerHTML = '';
+    CFG.methods.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'method';
+      b.setAttribute('role', 'radio');
+      b.dataset.method = m.id;
+      b.innerHTML = `<span class="swatch s${SLOT[m.id]}" aria-hidden="true"></span>
+        <span class="method-main"><span class="method-name">${m.label}${m.kind === 'baseline' ? ' <em>baseline</em>' : ''}</span>
+        <span class="method-tag">${m.tagline}</span></span><span class="status" data-status></span>`;
+      b.addEventListener('click', () => { state.method = m.id; syncSelection(); });
+      b.addEventListener('keydown', (e) => {
+        const ix = CFG.methods.findIndex((x) => x.id === m.id);
+        const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const next = CFG.methods[(ix + d + CFG.methods.length) % CFG.methods.length];
+        state.method = next.id;
+        syncSelection();
+        $(`[data-method="${next.id}"]`).focus();
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function renderMethods() {
+    $$('#methods .method').forEach((b) => {
+      const on = b.dataset.method === state.method;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+      const s = methodStatus(b.dataset.method);
+      const el = $('[data-status]', b);
+      el.className = 'status ' + s.cls;
+      el.textContent = s.text;
+      b.title = s.reason || '';
+    });
+    $('#optsVae').hidden = state.method !== 'vae';
+    $('#optsPrompt').hidden = !isServerMethod(state.method);
+  }
+
+  /* ---------------- clips ---------------- */
+  function buildDemoChips() {
+    const host = $('#demoChips');
+    host.innerHTML = '';
+    if (!state.manifest) { host.innerHTML = '<p class="fine">Demo clips could not be loaded.</p>'; return; }
+    state.manifest.sources.forEach((s) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip demo-chip';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', 'false');
+      b.dataset.source = s.id;
+      b.innerHTML = `<i class="gdot g-${s.genre}" aria-hidden="true"></i>${genre(s.genre).label}`;
+      b.title = `${s.title} (${s.seconds} s, GTZAN)`;
+      b.addEventListener('click', () => loadDemo(s.id));
+      host.appendChild(b);
+    });
+  }
+
+  async function loadDemo(id) {
+    const s = state.manifest.sources.find((x) => x.id === id);
+    if (state.clip && state.clip.demo === s) return;
+    try {
+      setBusy('Loading the demo clip', 0);
+      const blob = await (await fetch(s.audio)).blob();
+      const file = new File([blob], `${s.id}-excerpt.mp3`, { type: 'audio/mpeg' });
+      const buffer = await decodeBlob(blob);
+      await setClip({ kind: 'demo', name: `${genre(s.genre).label} excerpt`, file, url: s.audio, buffer, demo: s, genre: s.genre });
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  function selectPreset(id) {
-    const p = presetById(id);
-    state.preset = id;
-    state.strength = p.value;
-    setSlider('strength', Math.round(p.value * 100));
-    wheel.setPreset(id);
-    ensureStyled();
-    push();
+  async function loadUpload(file) {
+    if (!file) return;
+    if (file.size > 60 * 1024 * 1024) { toast('That file is over 60 MB. Trim it to a short clip first.'); return; }
+    try {
+      setBusy('Decoding your clip', 0);
+      const full = await decodeBlob(file);
+      const cut = bufferSlice(full, CFG.limits.max_seconds);
+      const blob = window.GTExport.toWav(cut);
+      const name = file.name.replace(/\.[^.]+$/, '');
+      const wavFile = new File([blob], slug(name) + '.wav', { type: 'audio/wav' });
+      await setClip({ kind: 'upload', name, file: wavFile, url: URL.createObjectURL(blob), buffer: cut, fullSeconds: full.duration });
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setClip(c) {
+    if (state.clip && state.clip.kind === 'upload') URL.revokeObjectURL(state.clip.url);
+    state.takes.filter((t) => t.kind === 'live').forEach((t) => URL.revokeObjectURL(t.url));
+    if (state.clip && state.clip.midiJob) state.clip.midiJob.dispose();
+    c.id = 'clip' + (++clipCounter);
+    c.duration = c.buffer.duration;
+    state.clip = c;
+    state.takes = [];
+    state.current = null;
+    state.moved = null;
+    state.ab = 'original';
+    if (c.demo) {
+      Object.entries(c.demo.outputs).forEach(([m, byTarget]) => Object.entries(byTarget).forEach(([t, url]) => {
+        state.takes.push({ key: `${m}|${t}|gallery`, clipId: c.id, method: m, target: t, preset: null, url, kind: 'gallery', ext: 'mp3' });
+      }));
+      if (state.target === c.genre) {
+        state.target = CFG.genres.find((g) => g.id !== c.genre).id;
+        wheel.setGenre(state.target);
+      }
+    }
+    $$('#demoChips .demo-chip').forEach((b) => b.setAttribute('aria-checked', String(c.demo && b.dataset.source === c.demo.id)));
+    $('#clipCard').hidden = false;
+    $('#clipName').textContent = c.name;
+    $('#clipMeta').textContent = c.kind === 'demo'
+      ? `${mmss(c.duration)} · GTZAN excerpt · pre-rendered takes from all three models`
+      : `${mmss(c.duration)}${c.fullSeconds > c.duration + 0.5 ? ` used of ${mmss(c.fullSeconds)}` : ''} · stays on this device unless you use a server model`;
+    drawWave();
+    $('#detected').hidden = true;
+    state.owner = 'studio';
+    syncSelection();
+    analyse(c); // independent of the player: never wait for the audio element first
+    try { await player.setSource(c.url, { label: 'Original', restart: true }); }
+    catch (e) { toast(e.message); }
+  }
+
+  function clearClip() {
+    if (!state.clip) return;
+    player.pause();
+    if (state.clip.kind === 'upload') URL.revokeObjectURL(state.clip.url);
+    if (state.clip.midiJob) state.clip.midiJob.dispose();
+    state.takes.filter((t) => t.kind === 'live').forEach((t) => URL.revokeObjectURL(t.url));
+    state.clip = null;
+    state.takes = [];
+    state.current = null;
+    state.moved = null;
+    $('#clipCard').hidden = true;
+    $$('#demoChips .demo-chip').forEach((b) => b.setAttribute('aria-checked', 'false'));
+    player.setSource(null);
+    syncSelection();
+  }
+
+  /* VAE analysis in the background: detected genre + the clip's point in style space. */
+  function analyse(c) {
+    if (!window.MSVae.supported().ok) return;
+    c.analysisError = null;
+    c.analysing = window.MSVae.analyse(c.id, c.buffer, (stage, f) => {
+      if (!state.busy && state.clip === c) showMiniStatus(stage.startsWith('Loading model') ? `Loading the VAE (${Math.round(f * 100)}%)` : 'The VAE is listening…');
+    }).then((a) => {
+      c.analysis = a;
+      if (state.clip !== c) return a;
+      showMiniStatus('');
+      renderDetected();
+      renderMap();
+      return a;
+    }).catch((e) => {
+      console.warn('VAE analysis failed:', e);
+      c.analysisError = e.message || String(e);
+      if (state.clip === c) {
+        showMiniStatus('The VAE could not load (' + c.analysisError + '). Transform retries.');
+        toast('VAE: ' + c.analysisError, 6000);
+      }
+      throw e;
+    });
+    c.analysing.catch(() => {});
+  }
+
+  function showMiniStatus(text) {
+    $('#runWhere').dataset.mini = text;
+    if (!state.busy) renderRun();
+  }
+
+  function renderDetected() {
+    const c = state.clip;
+    if (!c || !c.analysis) return;
+    const genres = window.MSVae.info.genres;
+    const rows = CFG.genres.map((g) => ({ label: g.label, value: c.analysis.probs[genres.indexOf(g.id)], highlight: c.genre === g.id }));
+    window.MSCharts.bars($('#detectedBars'), rows, { title: 'Genre probabilities from the VAE style classifier' });
+    $('#detectedNote').textContent = c.genre ? ` The white bar is the clip's real genre (${genre(c.genre).label}).` : '';
+    $('#detected').hidden = false;
+  }
+
+  /* ---------------- style map ---------------- */
+  function vaeTargetIndex() {
+    const meta = state.vaeMeta;
+    const gi = meta.genres.indexOf(state.target);
+    return { gi, example: $('#vaeStyle').value === 'average' ? null : meta.default_example[gi] };
+  }
+
+  function renderMap() {
+    const meta = state.vaeMeta;
+    if (!meta) return;
+    const { gi, example } = vaeTargetIndex();
+    const targetPoint = example == null ? meta.pca.centroids[gi] : meta.pca.examples[gi][example];
+    const s = preset(state.preset).strength;
+    const a = state.clip && state.clip.analysis;
+    const point = a ? a.point : null;
+    // The PCA projection is affine, so the moved point is the same mix of the projected points.
+    const moved = point ? [(1 - s) * point[0] + s * targetPoint[0], (1 - s) * point[1] + s * targetPoint[1]] : null;
+    const genresByMeta = meta.genres.map((id) => ({ id, label: genre(id).label }));
+    window.MSCharts.styleMap($('#styleMap'), {
+      genres: genresByMeta, examples: meta.pca.examples, centroids: meta.pca.centroids, defaultExample: meta.default_example,
+      target: state.target, point, moved, targetPoint, strength: s,
+    });
+  }
+
+  /* ---------------- selection → current take ---------------- */
+  function takeKey(m, t, p, variant) { return `${m}|${t}|${p}|${variant || ''}`; }
+  function variantFor(m) { return m === 'vae' ? $('#vaeStyle').value + ':' + $('#vaeQuality').value : ''; }
+
+  function findTake() {
+    const live = state.takes.find((t) => t.kind === 'live' && t.key === takeKey(state.method, state.target, state.preset, variantFor(state.method)));
+    if (live) return live;
+    return state.takes.find((t) => t.kind === 'gallery' && t.method === state.method && t.target === state.target) || null;
+  }
+
+  function syncSelection() {
+    wheel.setGenre(state.target);
+    wheel.setPreset(state.preset);
+    const t = state.clip ? findTake() : null;
+    if (t !== state.current) {
+      state.current = t;
+      if (state.ab === 'styled') listen();
+    }
+    if (!t && state.ab === 'styled') setAB('original');
+    renderMethods();
+    renderTakes();
+    renderRun();
+    renderAB();
+    renderMap();
+    applyTheme();
+  }
+
+  /* ---------------- A/B + transport ---------------- */
+  async function listen() {
+    state.owner = 'studio';
+    const c = state.clip;
+    if (!c) return;
+    const styled = state.ab === 'styled' && state.current;
+    try {
+      await player.setSource(styled ? state.current.url : c.url, { label: styled ? takeLabel(state.current) : 'Original' });
+    } catch (e) { toast(e.message); }
   }
 
   function setAB(ab) {
+    if (ab === 'styled' && !state.current) { toast('No styled take for this choice yet: press Transform.'); return; }
     state.ab = ab;
-    state.autoOriginal = false;
-    push();
+    listen();
+    renderAB();
+    applyTheme();
   }
 
-  /* Ask the pipeline for the current genre × strength of an upload (no-op if done or queued). */
-  function requestStyled(track) {
-    if (!styledPending(track) || track.requested[state.genre + ':' + state.preset]) return;
-    const g = state.genre, p = state.preset, key = g + ':' + p;
-    track.requested[key] = true;
-    track.job.render(g, p, (stage, f) => {
-      track.stage = { label: stage, f };
-      if (track === currentTrack()) render();
-    }).then((out) => {
-      track.stage = null;
-      track.outputs.midi[g] = track.outputs.midi[g] || {};
-      track.outputs.midi[g][p] = out.url;
-      if (track !== currentTrack()) return;
-      if (state.genre === g && state.preset === p && state.ab === 'styled') {
-        push();
-        const a = out.arrangement;
-        toast(`${genreById(g).label} · ${presetById(p).label} ready${a.used.length ? ' · AI parts: ' + a.used.join(', ') : ''}`);
-      } else render();
-    }).catch((err) => {
-      delete track.requested[key];
-      track.stage = null;
-      if (!track.error) toast('Could not render this version: ' + err.message, 6000);
-      if (track === currentTrack()) render();
+  function renderAB() {
+    $$('.ab [data-ab]').forEach((b) => {
+      b.setAttribute('aria-checked', String(b.dataset.ab === state.ab));
+      if (b.dataset.ab === 'styled') b.disabled = !state.current;
     });
+    const heard = state.ab === 'styled' && state.current;
+    // Small label on top, big label below.
+    wheel.setCenter(heard ? method(state.current.method).short : 'Hearing', heard ? genre(state.current.target).label : 'Original');
+    $('#playBtn').disabled = !state.clip;
+    $('#seek').disabled = !state.clip;
   }
 
-  /* Send the state to the player; fall back to the original if a styled file is missing. */
-  function push() {
-    const track = currentTrack();
-    if (track && track.type === 'synth' && state.ab === 'styled' && !SYNTH_GENRES.includes(state.genre)) {
-      toast(`The built-in preview only has Classical and Rock. Upload an MP3 to hear it as ${genreById(state.genre).label}.`, 5200);
-      state.ab = 'original';
-      state.autoOriginal = true;
+  function renderTransport(s) {
+    const p = s || { playing: player.playing, time: player.time, duration: player.duration, label: '' };
+    $('#playBtn').classList.toggle('is-playing', p.playing);
+    $('#playBtn').setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
+    $('#tNow').textContent = mmss(p.time);
+    $('#tDur').textContent = mmss(p.duration);
+    if (s) $('#tNowLabel').textContent = s.label || '—';
+    if (!seeking && p.duration) $('#seek').value = String(Math.round((p.time / p.duration) * 1000));
+    drawWaveProgress(p.duration ? p.time / p.duration : 0);
+  }
+
+  /* ---------------- waveform ---------------- */
+  let peaks = null;
+  function drawWave() {
+    const cv = $('#wave');
+    const b = state.clip.buffer;
+    const W = 300, N = 120;
+    peaks = new Float32Array(N);
+    const ch = b.getChannelData(0), step = Math.floor(ch.length / N) || 1;
+    for (let i = 0; i < N; i++) {
+      let m = 0;
+      for (let j = i * step; j < Math.min(ch.length, (i + 1) * step); j += 8) m = Math.max(m, Math.abs(ch[j]));
+      peaks[i] = m;
     }
-    if (track && track.job) requestStyled(track);
-    const r = window.GTPlayer.setState(playerState());
-    if (r && !r.ok && r.reason) {
-      toast(r.reason);
-      if (state.ab === 'styled') {
-        state.ab = 'original';
-        state.autoOriginal = true;
-        window.GTPlayer.setState(playerState());
-      }
-    }
-    render();
+    const mx = Math.max(...peaks) || 1;
+    for (let i = 0; i < N; i++) peaks[i] /= mx;
+    cv.width = W * 2;
+    cv.height = 112;
+    drawWaveProgress(0);
   }
-
-  /* ---------- rendering ---------- */
-  function updateMarquee() {
-    const viewport = document.querySelector('.np-viewport');
-    const text = $('npText');
-    text.classList.remove('is-scrolling');
-    const overflow = text.scrollWidth - viewport.clientWidth;
-    if (overflow > 4) {
-      text.style.setProperty('--shift', `-${overflow + 16}px`);
-      text.classList.add('is-scrolling');
-    }
-  }
-
-  function render() {
-    const track = currentTrack();
-    const g = genreById(state.genre);
-    const p = presetById(state.preset);
-    const styled = state.ab === 'styled';
-
-    const pending = styledPending(track);
-    const busy = !!(track && track.job && track.stage && (track.analysing || pending));
-
-    const theme = styled ? g : ORIGINAL_THEME;
-    root.style.setProperty('--accent', theme.accent);
-    root.style.setProperty('--accent-2', theme.accent2);
-    if (window.GTBackground) window.GTBackground.setPalette(theme.palette);
-    if (busy) {
-      const f = track.stage.f;
-      wheel.setCenter(track.stage.label.toUpperCase(), f > 0 && f < 1 ? Math.round(f * 100) + '%' : (pending ? g.label : '…'));
-    } else {
-      wheel.setCenter(styled ? p.label.toUpperCase() : 'NOW HEARING', styled ? g.label : 'Original');
-    }
-    app.classList.toggle('is-busy', busy);
-
-    $('npTrack').textContent = track
-      ? `${track.title} — ${styled ? `${g.label} · ${p.label}${pending ? ' (rendering…)' : ''}` : 'Original'}`
-      : '—';
-    updateMarquee();
-    $('strengthOut').textContent = `${nearestPreset(state.strength).label} · ${Math.round(state.strength * 100)}%`;
-    $('abBtn').setAttribute('aria-pressed', String(!styled));
-    document.querySelectorAll('[data-ab]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.ab === state.ab)));
-
-    const playing = window.GTPlayer.playing;
-    app.classList.toggle('is-playing', playing);
-    $('playBtn').setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    $('favBtn').setAttribute('aria-pressed', String(!!track && store.get('mindscape:fav:' + track.id) === '1'));
-
-    const available = modelsFor(track);
-    document.querySelectorAll('#modelPills .pill').forEach((b) => {
-      const on = available.includes(b.dataset.model);
-      b.disabled = !on;
-      b.hidden = !on; // only models with outputs for this track are shown
-      b.setAttribute('aria-checked', String(on && b.dataset.model === state.model));
-    });
-    const m = MODELS[state.model];
-    $('modelNote').textContent = track && track.job
-      ? pipelineNote(track)
-      : available.length
-        ? (m ? m.note : '')
-        : (track && track.upload
-          ? 'This browser or page cannot run the in-browser pipeline, so the upload plays as the original.'
-          : 'No model outputs listed for this track yet.');
-    renderDownloads(track);
-
-    // Desktop "Listen & compare" panel: stat tiles + details
-    const pct = Math.round(state.strength * 100);
-    $('statStrength').textContent = pct + '%';
-    $('statPreset').textContent = nearestPreset(state.strength).label + ' preset';
-    $('statRing').style.setProperty('--p', styled ? pct : 0);
-    $('statGenre').textContent = styled ? g.label : 'Original';
-    $('statMode').textContent = styled ? 'Styled version' : 'Unchanged source';
-    $('dTrack').textContent = track ? track.title : '—';
-    $('dMood').textContent = moodLabel(state.mood);
-    $('dSource').textContent = track && track.license ? track.license : '—';
-  }
-
-  /* What the pipeline is doing / did for the current upload. */
-  function pipelineNote(track) {
-    const job = track.job;
-    if (track.error) return 'The pipeline stopped: ' + track.error;
-    if (track.analysing) {
-      const s = track.stage;
-      return `Step 1–2: ${s ? s.label : 'Starting'}${s && s.f > 0 && s.f < 1 ? ' ' + Math.round(s.f * 100) + '%' : ''}. Basic Pitch is transcribing your audio to MIDI in this browser.`;
-    }
-    const sc = job.score;
-    const facts = `${sc.key.name} · ${Math.round(sc.bpm)} BPM · ${sc.notes.length} notes transcribed${job.info.trimmed ? ` · first ${window.GTPipeline.MAX_SECONDS} s` : ''}.`;
-    if (state.ab !== 'styled') return `${facts} Pick a genre and strength to transform it.`;
-    const out = job.get(state.genre, state.preset);
-    if (!out) return `${facts} Step 3–4: ${track.stage ? track.stage.label : 'queued'}… (re-arranging as ${genreById(state.genre).label}, then rendering).`;
-    const a = out.arrangement;
-    const parts = a.used.length ? `Pretrained models in this version: ${a.used.join(', ')}.` : 'Rule-based genre arrangement.';
-    const fb = a.fallbacks.length ? ` Fallbacks: ${a.fallbacks.join('; ')}.` : '';
-    return `${facts} ${parts}${fb} Rendered in ${out.seconds.toFixed(1)} s.`;
-  }
-
-  function renderDownloads(track) {
-    const job = track && track.job && !track.error && !track.analysing ? track.job : null;
-    const out = job && state.ab === 'styled' ? job.get(state.genre, state.preset) : null;
-    $('dlMp3').disabled = !out;
-    $('dlMidi').disabled = !out;
-    $('dlSrc').disabled = !job;
-    $('downloads').hidden = !(track && track.job);
-  }
-  async function runDownload(btn, make, filename) {
-    const label = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Preparing…';
-    try {
-      window.GTExport.download(await make(), filename);
-    } catch (err) {
-      toast('Download failed: ' + err.message);
-    } finally {
-      btn.textContent = label;
-      render();
+  function drawWaveProgress(f) {
+    const cv = $('#wave');
+    if (!peaks || !cv) return;
+    const g = cv.getContext('2d');
+    const W = cv.width, H = cv.height, N = peaks.length, bw = W / N;
+    g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement);
+    for (let i = 0; i < N; i++) {
+      const h = Math.max(4, peaks[i] * (H - 8));
+      g.fillStyle = i / N <= f ? css.getPropertyValue('--accent').trim() || '#2ee59d' : 'rgba(255,255,255,0.22)';
+      g.fillRect(i * bw + 1, (H - h) / 2, Math.max(1, bw - 3), h);
     }
   }
 
-  function buildModelPills() {
-    const box = $('modelPills');
-    Object.keys(MODELS).forEach((id) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pill';
-      b.dataset.model = id;
-      b.setAttribute('role', 'radio');
-      b.textContent = MODELS[id].label;
-      b.addEventListener('click', () => {
-        state.model = id;
-        push();
+  /* ---------------- takes ---------------- */
+  function takeLabel(t) {
+    return `${genre(t.target).label} · ${method(t.method).short}${t.preset ? ' · ' + preset(t.preset).label : ''}`;
+  }
+
+  function renderTakes() {
+    const host = $('#takes');
+    host.innerHTML = '';
+    if (!state.clip) {
+      host.innerHTML = '<li class="takes-empty">Pick a clip, a genre and a method, then press Transform. Demo clips come with the team\'s pre-rendered outputs.</li>';
+      return;
+    }
+    const takes = state.takes.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'live' ? -1 : 1));
+    const shown = takes.filter((t) => t.kind === 'live' || t.target === state.target);
+    if (!shown.length) {
+      host.innerHTML = `<li class="takes-empty">No takes toward ${genre(state.target).label} yet. Press Transform.</li>`;
+      return;
+    }
+    shown.forEach((t) => {
+      const li = document.createElement('li');
+      li.className = 'take' + (t === state.current ? ' is-current' : '');
+      li.innerHTML = `<button type="button" class="take-play" aria-label="Listen to ${takeLabel(t)}">
+          <span class="swatch s${SLOT[t.method]}" aria-hidden="true"></span>
+          <span class="take-main"><span class="take-name">${takeLabel(t)}</span>
+          <span class="take-meta">${t.kind === 'gallery' ? 'pre-rendered by the team' : (t.where || 'live') + (t.seconds ? ` · ${t.seconds.toFixed(1)} s` : '')}</span></span>
+        </button>
+        <a class="icon-btn take-dl" aria-label="Download ${takeLabel(t)}" title="Download (AI-generated)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/></svg></a>`;
+      $('.take-play', li).addEventListener('click', () => {
+        state.method = t.method;
+        state.target = t.target;
+        if (t.preset) state.preset = t.preset;
+        syncSelection();
+        state.current = t;
+        state.ab = 'styled';
+        listen().then(() => { if (!player.playing) player.play(); });
+        renderTakes();
+        renderAB();
+        applyTheme();
       });
-      box.appendChild(b);
+      const a = $('.take-dl', li);
+      a.href = t.url;
+      a.download = `${slug(state.clip.name)}_mindscape-${t.method}-${t.target}${t.preset ? '-' + t.preset : ''}.${t.ext || 'wav'}`;
+      li.appendChild(a);
+      host.appendChild(li);
     });
   }
 
-  const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>';
-  const UPLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>';
-
-  function trackRow(opts) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'track glass' + (opts.className ? ' ' + opts.className : '');
-    if (opts.current) b.setAttribute('aria-current', 'true');
-    const art = document.createElement('span');
-    art.className = 'track-art';
-    if (opts.colors) { // otherwise the art follows the current theme colour
-      art.style.setProperty('--h1', opts.colors[0]);
-      art.style.setProperty('--h2', opts.colors[1]);
+  /* ---------------- run ---------------- */
+  function runPlan() {
+    const m = state.method;
+    if (!state.clip) return { label: 'Choose a clip', disabled: true, where: 'Upload a clip or pick a demo clip to start.' };
+    const s = methodStatus(m);
+    const what = `Transform to ${genre(state.target).label}`;
+    if (method(m).runs.includes('browser')) {
+      if (s.cls !== 'ok') return { label: what, disabled: true, where: s.reason };
+      const note = m === 'vae'
+        ? (window.MSVae.info ? 'Runs on this device · nothing is uploaded' : 'Runs on this device · first run downloads the model (32 MB) · nothing is uploaded')
+        : 'Runs on this device · downloads the transcription model and instrument samples · nothing is uploaded';
+      return { label: what, where: note };
     }
-    art.innerHTML = opts.icon;
-    const meta = document.createElement('span');
-    meta.className = 'track-meta';
-    const title = document.createElement('span');
-    title.className = 'track-title';
-    title.textContent = opts.title;
-    const sub = document.createElement('span');
-    sub.className = 'track-sub';
-    sub.textContent = opts.sub;
-    meta.append(title, sub);
-    const tags = document.createElement('span');
-    tags.className = 'track-tags';
-    opts.tags.forEach((t) => {
-      const c = document.createElement('span');
-      c.className = 'chip';
-      c.textContent = t;
-      tags.appendChild(c);
-    });
-    b.append(art, meta, tags);
-    b.addEventListener('click', opts.onClick);
-    li.appendChild(b);
-    return li;
+    if (s.cls === 'ok') return { label: what, where: `Sends the clip to ${window.MSServer.host} to run on its GPU` };
+    const gallery = state.takes.some((t) => t.kind === 'gallery' && t.method === m);
+    return { label: 'Connect a GPU server', connect: true, where: gallery ? 'Pre-rendered takes for this demo clip are in the list below.' : `${method(m).label} needs a GPU server.` };
   }
 
-  function renderTracks() {
-    const list = $('trackList');
-    list.textContent = '';
-    state.tracks.forEach((t, i) => {
-      const models = modelsFor(t);
-      const tags = t.job
-        ? [t.error ? 'Error' : t.analysing ? 'Analysing…' : 'MIDI pipeline']
-        : t.upload ? ['Original only'] : models.map((m) => MODELS[m].short);
-      list.appendChild(trackRow({
-        title: t.title,
-        sub: [t.artist, t.length].filter(Boolean).join(' · '),
-        tags,
-        colors: t.upload ? ['#5a5a5a', '#0d0d0d'] : null,
-        icon: NOTE_ICON,
-        current: i === state.index,
-        className: i === state.index ? 'is-current' : '',
-        onClick: () => {
-          loadTrack(i);
-          selectTab('style');
-        },
-      }));
-    });
-    list.appendChild(trackRow({
-      title: 'Upload your own clip',
-      sub: 'MP3 / WAV, up to 60 s · transformed in your browser',
-      tags: [],
-      colors: ['#3a3a3a', '#0d0d0d'],
-      icon: UPLOAD_ICON,
-      className: 'is-upload',
-      onClick: () => $('fileInput').click(),
-    }));
+  function renderRun() {
+    const plan = runPlan();
+    const btn = $('#runBtn');
+    $('#runLabel').textContent = state.busy ? state.busy : plan.label;
+    btn.disabled = !!state.busy || !!plan.disabled;
+    btn.dataset.connect = plan.connect ? '1' : '';
+    const mini = $('#runWhere').dataset.mini;
+    $('#runWhere').textContent = mini || plan.where || '';
+    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen only run on a GPU server you connect, which receives the clip. Every styled clip is AI-generated.';
   }
 
-  /* ---------- tracks ---------- */
-  function loadTrack(i) {
-    const n = state.tracks.length;
-    if (!n) return;
-    state.index = ((i % n) + n) % n;
-    const track = currentTrack();
-    const models = modelsFor(track);
-    if (!models.includes(state.model) && models.length) state.model = models[0];
-    if (!hasStyled(track)) {
-      if (state.ab === 'styled') state.autoOriginal = true;
-      state.ab = 'original';
-    } else if (state.autoOriginal) {
-      // Back on a track with styled outputs: restore what the user was hearing.
-      state.ab = 'styled';
-      state.autoOriginal = false;
+  function setBusy(label, fraction) {
+    state.busy = label || false;
+    const prog = $('#progress');
+    prog.hidden = !label;
+    if (label) {
+      $('#progressFill').style.width = Math.round((fraction || 0) * 100) + '%';
+      $('#progressText').textContent = label + (fraction ? ` · ${Math.round(fraction * 100)}%` : '');
     }
-    window.GTPlayer.load(track, playerState());
-    renderTracks();
-    render();
+    wheel.setProgress(label ? fraction || 0 : null);
+    renderRun();
   }
 
-  function loadManifest() {
-    return fetch('demo/manifest.json', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
-      .then((m) => (m && Array.isArray(m.tracks) && m.tracks.length ? m : DEFAULT_MANIFEST))
-      .catch(() => DEFAULT_MANIFEST); // file:// or missing manifest → built-in demo
-  }
-
-  /* ---------- tabs ---------- */
-  const TABS = ['style', 'tracks', 'about'];
-  function moveIndicator() {
-    const sel = document.querySelector('.tab[aria-selected="true"]');
-    const ind = $('tabIndicator');
-    if (!sel) return;
-    ind.style.width = sel.offsetWidth + 'px';
-    ind.style.transform = `translateX(${sel.offsetLeft}px)`;
-  }
-  function selectTab(name, focus) {
-    TABS.forEach((n) => {
-      const tab = $('tab-' + n);
-      const on = n === name;
-      tab.setAttribute('aria-selected', String(on));
-      tab.tabIndex = on ? 0 : -1;
-      $('panel-' + n).classList.toggle('is-active', on);
-      if (on && focus) tab.focus();
-    });
-    syncLayout();
-    if (name === 'about' && isDesktop()) $('aboutClose').focus();
-  }
-
-  /* ---------- sheet ---------- */
-  function setSheet(open) {
-    $('toast').classList.remove('is-visible'); // it would sit in the wrong place
-    $('sheet').classList.toggle('is-open', open);
-    $('sheetBtn').setAttribute('aria-expanded', String(open));
-    syncLayout();
-  }
-
-  /* ---------- layout ----------
-     Phone/tablet: one panel at a time (tabs) and a slide-up model sheet.
-     Desktop: library, stage and the compare panel are always visible;
-     "How it works" opens as an overlay. Only what is visible is interactive. */
-  function setInert(el, on) {
-    if (on) el.setAttribute('inert', '');
-    else el.removeAttribute('inert');
-  }
-  function syncLayout() {
-    const desk = isDesktop();
-    const active = TABS.find((n) => $('tab-' + n).getAttribute('aria-selected') === 'true') || 'style';
-    TABS.forEach((n) => setInert($('panel-' + n), desk ? n === 'about' && active !== 'about' : n !== active));
-    app.classList.toggle('about-open', desk && active === 'about');
-    const sheet = $('sheet');
-    const sheetVisible = desk || sheet.classList.contains('is-open');
-    setInert(sheet, !sheetVisible);
-    sheet.setAttribute('aria-hidden', String(!sheetVisible));
-    moveIndicator();
-  }
-  function closeAbout() {
-    selectTab('style');
-    $('menuBtn').focus();
-  }
-
-  /* ---------- events ---------- */
-  $('playBtn').addEventListener('click', () => {
-    window.GTPlayer.toggle().then((r) => {
-      if (r && r.ok === false && r.reason) toast(r.reason);
-      render();
-    });
-    render();
-  });
-  $('prevBtn').addEventListener('click', () => loadTrack(state.index - 1));
-  $('nextBtn').addEventListener('click', () => loadTrack(state.index + 1));
-  $('favBtn').addEventListener('click', () => {
-    const t = currentTrack();
-    if (!t) return;
-    const key = 'mindscape:fav:' + t.id;
-    const on = store.get(key) === '1';
-    store.set(key, on ? null : '1');
-    render();
-  });
-  $('queueBtn').addEventListener('click', () => {
-    if (isDesktop()) { // the library is always visible: just move focus to it
-      const row = document.querySelector('#trackList .track.is-current') || document.querySelector('#trackList .track');
-      if (row) row.focus();
-      return;
-    }
-    selectTab('tracks');
-  });
-  $('menuBtn').addEventListener('click', () => (app.classList.contains('about-open') ? closeAbout() : selectTab('about')));
-  $('aboutClose').addEventListener('click', closeAbout);
-  $('scrim').addEventListener('click', closeAbout);
-  $('abBtn').addEventListener('click', () => setAB(state.ab === 'styled' ? 'original' : 'styled'));
-  document.querySelectorAll('[data-ab]').forEach((b) => b.addEventListener('click', () => setAB(b.dataset.ab)));
-
-  TABS.forEach((n) => $('tab-' + n).addEventListener('click', () => selectTab(n)));
-  document.querySelector('.tabs').addEventListener('keydown', (e) => {
-    const cur = TABS.findIndex((n) => $('tab-' + n).getAttribute('aria-selected') === 'true');
-    if (e.key === 'ArrowRight') { e.preventDefault(); selectTab(TABS[(cur + 1) % TABS.length], true); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab(TABS[(cur + TABS.length - 1) % TABS.length], true); }
-  });
-
-  $('strength').addEventListener('input', (e) => {
-    const v = Number(e.target.value);
-    e.target.style.setProperty('--val', v + '%');
-    state.strength = v / 100;
-    const p = nearestPreset(state.strength);
-    if (p.id !== state.preset) {
-      state.preset = p.id;
-      wheel.setPreset(p.id);
-    }
-    ensureStyled();
-    push();
-  });
-  $('mood').addEventListener('input', (e) => {
-    const v = Number(e.target.value);
-    e.target.style.setProperty('--val', v + '%');
-    state.mood = v / 100;
-    window.GTAudio.setMood(state.mood);
-    $('moodOut').textContent = moodLabel(state.mood);
-    $('dMood').textContent = moodLabel(state.mood);
-  });
-
-  $('uploadBtn').addEventListener('click', () => $('fileInput').click());
-  $('fileInput').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.type && !file.type.startsWith('audio/')) {
-      toast('Please choose an audio file (MP3 or WAV).');
-      return;
-    }
-    const old = state.tracks.findIndex((t) => t.upload);
-    if (old >= 0) {
-      const o = state.tracks[old];
-      URL.revokeObjectURL(o.fileUrl || o.original);
-      if (o.job) o.job.dispose();
-      state.tracks.splice(old, 1);
-    }
-    const support = window.GTPipeline ? window.GTPipeline.supported() : { ok: false, reason: 'The pipeline scripts did not load.' };
-    const track = {
-      id: 'upload-' + Date.now(),
-      type: 'file',
-      upload: true,
-      title: file.name.replace(/\.[^.]+$/, ''),
-      artist: 'Your upload · stays in this browser',
-      original: URL.createObjectURL(file),
-      outputs: support.ok ? { midi: {} } : {},
-      license: 'Your own file. It never leaves this browser. Styled versions are AI-generated (MIDI pipeline).',
-      requested: {},
-    };
-    track.fileUrl = track.original;
-    state.tracks.push(track);
-    if (support.ok) startPipeline(track, file);
-    loadTrack(state.tracks.length - 1);
-    selectTab('style');
-    toast(support.ok
-      ? 'Transcribing your clip to MIDI in this browser… You can already pick a genre.'
-      : support.reason + ' Playing your original.', 5600);
-  });
-
-  function startPipeline(track, file) {
-    track.analysing = true;
-    track.stage = { label: 'Decoding', f: 0 };
-    track.job = window.GTPipeline.create(file, {
-      onProgress: (label, f) => {
-        track.stage = { label, f };
-        if (track === currentTrack()) render();
-      },
-    });
-    track.job.ready.then((score) => {
-      track.analysing = false;
-      track.stage = null;
-      track.original = track.job.originalUrl; // decoded copy: same length as the styled renders
-      track.length = Math.round(track.job.duration) + ' s';
-      if (!state.tracks.includes(track)) return;
-      renderTracks();
-      if (track !== currentTrack()) return;
-      toast(`Transcribed ${score.notes.length} notes · ${score.key.name} · ${Math.round(score.bpm)} BPM${track.job.info.trimmed ? ` · first ${window.GTPipeline.MAX_SECONDS} s` : ''}.`, 5200);
-      push();
-    }).catch((err) => {
-      track.analysing = false;
-      track.stage = null;
-      track.error = err.message;
-      track.outputs = {};
-      if (!state.tracks.includes(track)) return;
-      if (track === currentTrack()) {
-        state.ab = 'original';
-        toast(err.message + ' Playing your original.', 6000);
-        push();
+  async function run() {
+    const plan = runPlan();
+    if (plan.connect) { openServerDialog(); return; }
+    if (plan.disabled || state.busy) return;
+    const c = state.clip, m = state.method, target = state.target, p = state.preset;
+    const variant = variantFor(m);
+    const t0 = performance.now();
+    const stage = (label, f) => setBusy(label, f);
+    try {
+      let url, blob, where, ext = 'wav';
+      if (m === 'vae') {
+        stage('Loading the VAE', 0);
+        if (!c.analysis) {
+          if (!c.analysing || c.analysisError) { showMiniStatus(''); analyse(c); }
+          await c.analysing;
+        }
+        const { example } = vaeTargetIndex();
+        const out = await window.MSVae.render(c.id, {
+          target, strength: Number(method('vae').params[p].style_mix), example, iterations: Number($('#vaeQuality').value),
+        }, (s, f) => stage(s === 'Vocoder' ? 'Vocoder (Griffin-Lim)' : s, f));
+        blob = window.GTExport.toWav(monoBuffer(out.wav, out.sampleRate));
+        state.moved = out;
+        where = 'in your browser';
+      } else if (m === 'midi') {
+        if (!c.midiJob) c.midiJob = window.GTPipeline.create(c.file, { onProgress: (s, f) => stage(s, f) });
+        await c.midiJob.ready;
+        const out = await c.midiJob.render(target, p, (s, f) => stage(s, f));
+        blob = await (await fetch(out.url)).blob();
+        where = 'in your browser';
+      } else {
+        const prompt = $('#promptText').value.trim();
+        const out = await window.MSServer.transform(c.file, c.file.name, { model: m, target, preset: p, prompt }, (s, f) => stage(s, f));
+        blob = out.blob;
+        where = 'on ' + window.MSServer.host;
       }
-      renderTracks();
+      if (state.clip !== c) return; // the clip changed while running
+      url = URL.createObjectURL(blob);
+      const key = takeKey(m, target, p, variant);
+      const old = state.takes.find((t) => t.key === key);
+      if (old) { URL.revokeObjectURL(old.url); state.takes.splice(state.takes.indexOf(old), 1); }
+      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob, kind: 'live', where, ext, seconds: (performance.now() - t0) / 1000 };
+      state.takes.unshift(take);
+      state.method = m; state.target = target; state.preset = p;
+      state.current = take;
+      state.ab = 'styled';
+      setBusy(false);
+      syncSelection();
+      await listen();
+      if (!player.playing) player.play();
+      toast(`${takeLabel(take)} is ready (AI-generated).`);
+    } catch (e) {
+      console.error(e);
+      setBusy(false);
+      toast(e.message || String(e), 6000);
+    }
+  }
+
+  /* ---------------- server dialog ---------------- */
+  function openServerDialog() {
+    const d = $('#serverDialog');
+    $('#serverUrl').value = window.MSServer.url;
+    $('#serverKey').value = window.MSServer.key;
+    renderServerStatus();
+    d.showModal();
+  }
+
+  function renderServerStatus() {
+    const S = window.MSServer;
+    const chip = $('#serverChip');
+    chip.dataset.status = S.status;
+    const ready = S.health && S.health.models ? Object.values(S.health.models).filter((m) => m.ready).length : 0;
+    $('#serverChipText').textContent = {
+      off: 'GPU server: off', checking: 'GPU server: checking…', error: 'GPU server: unreachable',
+      online: `GPU server: ${ready} model${ready === 1 ? '' : 's'} ready`,
+    }[S.status];
+    const box = $('#serverStatus');
+    if (S.status === 'online') {
+      box.innerHTML = '<p><b>Connected</b> to ' + S.host + '</p><ul>' + Object.entries(S.health.models).map(([id, h]) =>
+        `<li><span class="status ${h.ready ? 'ok' : 'warn'}">${h.ready ? 'ready' : 'not ready'}</span> ${method(id) ? method(id).label : id}${h.detail ? ' · ' + h.detail : ''}${!h.ready && h.reason ? ' · ' + h.reason : ''}</li>`).join('') + '</ul>';
+    } else if (S.status === 'error') {
+      box.innerHTML = `<p class="err">${(S.health && S.health.error) || 'Could not connect.'}</p>`;
+    } else if (S.status === 'checking') {
+      box.textContent = 'Checking…';
+    } else {
+      box.textContent = 'Not connected. The VAE, the MIDI baseline and the gallery work without a server.';
+    }
+    renderMethods();
+    renderRun();
+  }
+
+  /* ---------------- events ---------------- */
+  let seeking = false;
+  function bind() {
+    window.addEventListener('hashchange', route);
+    $('#fileInput').addEventListener('change', (e) => { loadUpload(e.target.files[0]); e.target.value = ''; });
+    const dz = $('#dropzone');
+    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('is-drag'); }));
+    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('is-drag'); }));
+    dz.addEventListener('drop', (e) => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadUpload(f); });
+    $('#clipClear').addEventListener('click', clearClip);
+    $('#runBtn').addEventListener('click', run);
+    $('#playBtn').addEventListener('click', async () => { if (state.owner !== 'studio') { await listen(); } player.toggle(); });
+    $$('.ab [data-ab]').forEach((b) => b.addEventListener('click', () => setAB(b.dataset.ab)));
+    const seek = $('#seek');
+    seek.addEventListener('input', () => { seeking = true; player.seek((Number(seek.value) / 1000) * player.duration); });
+    seek.addEventListener('change', () => { seeking = false; });
+    $('#vaeStyle').addEventListener('change', syncSelection);
+    $('#vaeQuality').addEventListener('change', syncSelection);
+    $('#serverChip').addEventListener('click', openServerDialog);
+    $('#serverConnect').addEventListener('click', async () => {
+      await window.MSServer.connect($('#serverUrl').value, $('#serverKey').value);
     });
-  }
+    $('#serverDisconnect').addEventListener('click', () => window.MSServer.disconnect());
+    window.MSServer.onChange(renderServerStatus);
+    $('#colabLink').href = CFG.colab;
+    $$('[data-repo]').forEach((a) => { a.href = repoUrl(a.dataset.repo); a.target = '_blank'; a.rel = 'noopener'; });
 
-  $('dlMp3').addEventListener('click', (e) => {
-    const t = currentTrack(), g = state.genre, p = state.preset;
-    runDownload(e.currentTarget, () => t.job.exportMp3(g, p), `${t.title} - ${genreById(g).label} ${presetById(p).label} (AI).mp3`);
-  });
-  $('dlMidi').addEventListener('click', (e) => {
-    const t = currentTrack(), g = state.genre, p = state.preset;
-    runDownload(e.currentTarget, () => t.job.exportMidi(g, p), `${t.title} - ${genreById(g).label} ${presetById(p).label}.mid`);
-  });
-  $('dlSrc').addEventListener('click', (e) => {
-    const t = currentTrack();
-    runDownload(e.currentTarget, () => t.job.exportSourceMidi(), `${t.title} - transcription.mid`);
-  });
-
-  const dialog = $('promptDialog');
-  $('promptBtn').addEventListener('click', () => {
-    if (typeof dialog.showModal !== 'function') {
-      toast('Custom prompts need a newer browser.');
-      return;
-    }
-    dialog.returnValue = '';
-    $('promptText').value = state.prompt;
-    dialog.showModal();
-  });
-  dialog.addEventListener('close', () => {
-    if (dialog.returnValue !== 'save') return;
-    state.prompt = $('promptText').value.trim();
-    if (state.prompt) applyPrompt(state.prompt);
-    else toast('Prompt cleared.');
-  });
-
-  /* Text prompt → genre, strength and mood by keywords (order matters: "heavy metal" before "rock"). */
-  const PROMPT_GENRES = [
-    ['metal', /metal|djent|thrash|double.?kick|headbang/],
-    ['lofi', /lo.?fi|study|chillhop|vinyl|tape|boom.?bap|hip.?hop|beats to/],
-    ['jazz', /jazz|swing|bebop|sax|lounge|walking bass|big band|blue note/],
-    ['electronic', /electr|edm|house|techno|dance|club|synth|trance|disco|rave/],
-    ['ambient', /ambient|dream|atmos|ethereal|space|drone|meditat|calm|float/],
-    ['classical', /classic|orchestr|string|quartet|baroque|bach|mozart|symphon|violin|chamber|choral/],
-    ['rock', /rock|guitar|grunge|punk|garage|indie|power.?chord|band/],
-    ['pop', /pop|radio|catchy|ballad|chart|upbeat|happy/],
-  ];
-  function applyPrompt(text) {
-    const t = text.toLowerCase();
-    const hit = PROMPT_GENRES.find(([, re]) => re.test(t));
-    const preset = /subtle|light|gentle|slight|faithful|a bit|a little|hint/.test(t) ? 'subtle'
-      : /bold|extreme|full|wild|totally|completely|radical|crazy|very|max/.test(t) ? 'bold' : null;
-    const mood = /dark|moody|sad|gloomy|night|melanchol/.test(t) ? 0.2 : /bright|sunny|shiny|cheer|joy/.test(t) ? 0.8 : null;
-    if (mood !== null) {
-      state.mood = mood;
-      setSlider('mood', Math.round(mood * 100));
-      window.GTAudio.setMood(mood);
-      $('moodOut').textContent = moodLabel(mood);
-    }
-    if (!hit) {
-      toast('No genre recognised in the prompt. Try words like "orchestral", "swing", "lo-fi", "techno" or "heavy metal".', 6000);
-      return;
-    }
-    if (preset) selectPreset(preset);
-    selectGenre(hit[0]);
-    toast(`Prompt → ${genreById(hit[0]).label} · ${presetById(state.preset).label}${mood !== null ? ' · ' + moodLabel(mood) : ''}`);
-  }
-
-  $('infoBtn').addEventListener('click', () => {
-    const t = currentTrack();
-    const m = MODELS[state.model];
-    const parts = [];
-    if (state.ab === 'styled' && m && hasStyled(t)) parts.push(`${m.label}: ${m.note}`);
-    if (t && t.license) parts.push(t.license);
-    toast(parts.join(' ') || 'No details for this track.', 5600);
-  });
-
-  $('sheetBtn').addEventListener('click', () => setSheet(!$('sheet').classList.contains('is-open')));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (app.classList.contains('about-open')) closeAbout();
-      else if (!isDesktop() && $('sheet').classList.contains('is-open')) setSheet(false);
-    }
-    if (e.code === 'Space' && e.target === document.body) {
+    player.on('state', (s) => renderTransport(s));
+    player.on('time', (s) => renderTransport(s));
+    document.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const t = e.target;
+      if (t.closest && t.closest('input, textarea, select, button, a, [role="radio"], [role="button"], dialog')) return;
+      if (!state.clip && state.owner === 'studio') return;
       e.preventDefault();
-      $('playBtn').click();
-    }
-  });
-  window.addEventListener('resize', () => {
-    moveIndicator();
-    updateMarquee();
-  });
-  desktopMQ.addEventListener('change', () => {
-    syncLayout();
-    updateMarquee();
-  });
-
-  /* ---------- audio-reactive visuals ---------- */
-  let lastLevel = -1;
-  function levelLoop() {
-    const lvl = window.GTAudio.level();
-    if (Math.abs(lvl - lastLevel) > 0.004) {
-      lastLevel = lvl;
-      app.style.setProperty('--level', lvl.toFixed(3));
-      wheel.setLevel(lvl);
-      if (window.GTBackground) window.GTBackground.setLevel(lvl);
-    }
-    requestAnimationFrame(levelLoop);
+      player.toggle();
+    });
+    DESKTOP_MQ.addEventListener('change', () => renderMap());
   }
 
-  /* ---------- init ---------- */
-  setSlider('strength', Math.round(state.strength * 100));
-  setSlider('mood', Math.round(state.mood * 100));
-  window.GTAudio.setMood(state.mood);
-  wheel.setGenre(state.genre, true);
-  wheel.setPreset(state.preset);
-  buildModelPills();
-  selectTab('style');
-  render();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveIndicator(); updateMarquee(); });
-  loadManifest().then((m) => {
-    state.tracks = m.tracks.filter((t) => t && t.id && t.title);
-    if (!state.tracks.length) state.tracks = DEFAULT_MANIFEST.tracks.slice();
-    loadTrack(0);
-    applyDeepLink();
-  });
-
-  /* Deep links for presentations, e.g. ?genre=rock&preset=bold&tab=tracks&ab=original&sheet=open */
-  function applyDeepLink() {
-    const q = new URLSearchParams(window.location.search);
-    const g = genreById(q.get('genre'));
-    if (g && !g.soon) selectGenre(g.id);
-    if (presetById(q.get('preset'))) selectPreset(q.get('preset'));
-    if (q.get('ab') === 'original' || q.get('ab') === 'styled') setAB(q.get('ab'));
-    if (TABS.includes(q.get('tab'))) selectTab(q.get('tab'));
-    if (q.get('sheet') === 'open') setSheet(true);
+  /* Audio level → background + wheel glow. */
+  function meter() {
+    const v = player.playing ? window.MSAudio.level() : 0;
+    window.MSBackground.setLevel(v);
+    if (wheel) wheel.setLevel(v);
+    requestAnimationFrame(meter);
   }
-  requestAnimationFrame(levelLoop);
 
-  // Console / test hook: inspect the current track, its pipeline job and the UI state.
-  window.GTDebug = { state, get track() { return currentTrack(); }, applyPrompt };
+  /* Re-check the server every 20 s while connected (models load slowly). */
+  function poll() {
+    setInterval(() => { if (window.MSServer.url && !state.busy) window.MSServer.check(); }, 20000);
+  }
+
+  async function loadJson(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url + ': ' + r.status);
+    return r.json();
+  }
+
+  async function init() {
+    buildWheel();
+    buildMethods();
+    bind();
+    route();
+    renderRun();
+    renderAB();
+    applyTheme();
+    const [manifest, metrics, meta] = await Promise.allSettled([
+      loadJson('demo/manifest.json'), loadJson('demo/metrics.json'), loadJson('models/vae/vae_meta.json'),
+    ]);
+    state.manifest = manifest.status === 'fulfilled' ? manifest.value : null;
+    state.metrics = metrics.status === 'fulfilled' ? metrics.value : null;
+    state.vaeMeta = meta.status === 'fulfilled' ? meta.value : null;
+    if (!state.manifest && location.protocol === 'file:') toast('Serve the site over http (python -m http.server in site/) to load the demo and the models.', 8000);
+    buildDemoChips();
+    renderMap();
+    window.MSViews.init({
+      manifest: state.manifest, metrics: state.metrics, cfg: CFG, player,
+      owner: () => state.owner, onOwn: (o) => { state.owner = o; },
+    });
+    renderServerStatus();
+    if (window.MSServer.url) window.MSServer.check();
+    poll();
+    requestAnimationFrame(meter);
+    window.MSDebug = { state, player };
+  }
+
+  init();
 })();

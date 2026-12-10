@@ -3,215 +3,412 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mindscape · Genre Transfer</title>
-  <meta name="description" content="Re-imagine a piece of music in another genre. Demo for the Advanced AI group project on music style transfer.">
-  <meta name="theme-color" content="#030604">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.45' stop-color='%232ee59d'/%3E%3Cstop offset='1' stop-color='%23031a10'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3C/svg%3E">
+  <title>Mindscape · Genre transfer with three models</title>
+  <meta name="description" content="Upload a piece of music and hear it in another genre with three models: our own content/style VAE (runs in your browser), ACE-Step 1.5 + LoRA and MusicGen. Advanced AI group project on music style transfer.">
+  <meta name="theme-color" content="#050706">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='none' stroke='%232ee59d' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%232ee59d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body data-view="studio">
   <canvas id="bg" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <main class="app" id="app">
-    <!-- Top bar -->
-    <header class="topbar">
-      <button class="icon-btn glass" id="menuBtn" type="button" aria-label="How it works">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>
-        <span class="desk-label" aria-hidden="true">How it works</span>
-      </button>
-      <div class="now-playing glass">
-        <div class="np-viewport">
-          <span class="np-text" id="npText"><span class="np-label">Now playing&nbsp;·&nbsp;</span><span id="npTrack">Loading…</span></span>
+  <header class="topbar">
+    <a class="brand" href="#studio" aria-label="Mindscape, home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Mindscape</span>
+      <span class="brand-sub">genre transfer · 3 models</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#studio" data-nav="studio">Studio</a>
+      <a href="#compare" data-nav="compare">Compare</a>
+      <a href="#models" data-nav="models">Models</a>
+      <a href="#results" data-nav="results">Results</a>
+      <a href="#about" data-nav="about">About</a>
+    </nav>
+    <button class="chip server-chip" id="serverChip" type="button" aria-haspopup="dialog">
+      <span class="dot" aria-hidden="true"></span><span id="serverChipText">GPU server: off</span>
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- ============================== STUDIO ============================== -->
+    <section class="view" id="view-studio" data-view="studio" aria-labelledby="studioTitle">
+      <h1 class="sr" id="studioTitle">Studio</h1>
+      <div class="studio">
+        <!-- Input -->
+        <div class="col col-input">
+          <div class="card" id="dropzone">
+            <p class="eyebrow">1 · Your clip</p>
+            <label class="drop" for="fileInput">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+              <span class="drop-t">Drop an MP3 or WAV, or <u>browse</u></span>
+              <span class="drop-s">The first 30 s are used · instrumental works best</span>
+            </label>
+            <input type="file" id="fileInput" accept="audio/*" class="sr">
+            <p class="eyebrow eyebrow-sub">Or start from a demo clip</p>
+            <div class="demo-chips" id="demoChips" role="radiogroup" aria-label="Demo clips"></div>
+          </div>
+
+          <div class="card clip-card" id="clipCard" hidden>
+            <div class="clip-head">
+              <div>
+                <p class="clip-name" id="clipName">—</p>
+                <p class="clip-meta" id="clipMeta">—</p>
+              </div>
+              <button class="icon-btn" id="clipClear" type="button" aria-label="Remove this clip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <canvas class="wave" id="wave" height="56" aria-hidden="true"></canvas>
+            <div class="detected" id="detected" hidden>
+              <p class="eyebrow">What the VAE's style encoder hears</p>
+              <div id="detectedBars"></div>
+              <p class="fine">The VAE's own genre classifier, trained on MIDI-synthesised audio. It is often wrong on real recordings (2 of 8 demo clips right), so read it as a look inside the model, not a verdict.<span id="detectedNote"></span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage -->
+        <div class="col col-stage">
+          <div class="stage">
+            <p class="eyebrow stage-eyebrow">2 · Target genre &amp; strength</p>
+            <div class="wheel-wrap">
+              <svg class="wheel" id="wheel" viewBox="-200 -200 400 400" role="group" aria-label="Style wheel: the outer ring picks the target genre, the inner ring the strength, the centre switches between original and styled."></svg>
+            </div>
+            <div class="transport">
+              <button class="play" id="playBtn" type="button" aria-label="Play" disabled>
+                <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+                <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+              </button>
+              <div class="seek">
+                <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Playback position" disabled>
+                <div class="seek-times"><span id="tNow">0:00</span><span id="tNowLabel" class="seek-label">—</span><span id="tDur">0:00</span></div>
+              </div>
+              <div class="segmented ab" role="radiogroup" aria-label="Listen to">
+                <button type="button" role="radio" data-ab="original" aria-checked="true">Original</button>
+                <button type="button" role="radio" data-ab="styled" aria-checked="false">Styled</button>
+              </div>
+            </div>
+            <div class="run">
+              <button class="btn btn-primary btn-run" id="runBtn" type="button" disabled>
+                <span id="runLabel">Choose a clip</span>
+              </button>
+              <p class="run-where" id="runWhere"></p>
+              <div class="progress" id="progress" hidden>
+                <div class="progress-bar"><span id="progressFill"></span></div>
+                <p class="progress-text" id="progressText">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Method & output -->
+        <div class="col col-methods">
+          <div class="card">
+            <p class="eyebrow">3 · Method</p>
+            <div class="methods" id="methods" role="radiogroup" aria-label="Method"></div>
+            <div class="method-opts" id="optsVae">
+              <label class="field"><span>Target style</span>
+                <select id="vaeStyle">
+                  <option value="typical">One real piece (the genre's most typical)</option>
+                  <option value="average">Genre average</option>
+                </select>
+              </label>
+              <label class="field"><span>Vocoder</span>
+                <select id="vaeQuality">
+                  <option value="64">Griffin-Lim, 64 iterations (as evaluated)</option>
+                  <option value="24">Griffin-Lim, 24 iterations (faster preview)</option>
+                </select>
+              </label>
+            </div>
+            <div class="method-opts" id="optsPrompt" hidden>
+              <label class="field"><span>Describe the style (optional)</span>
+                <input type="text" id="promptText" maxlength="200" placeholder="e.g. with brushed drums and a muted trumpet">
+              </label>
+              <p class="fine">Added to the genre caption that ACE-Step and MusicGen are given.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <p class="eyebrow">4 · Takes</p>
+              <span class="ai-badge" title="Every styled clip is generated by an AI model">AI-generated</span>
+            </div>
+            <ul class="takes" id="takes"><li class="takes-empty">Pick a clip, a genre and a method, then press Transform. Demo clips come with the team's pre-rendered outputs.</li></ul>
+          </div>
+
+          <div class="card" id="mapCard">
+            <p class="eyebrow">Style space (VAE)</p>
+            <div id="styleMap" class="map-host"></div>
+            <div class="legend map-legend"><span><i class="mk mk-you"></i>Your clip</span><span><i class="mk mk-moved"></i>After transfer</span><span><i class="mk mk-target"></i>Target-genre pieces</span><span><i class="mk mk-other"></i>Other genres</span></div>
+            <p class="fine" id="mapNote">The VAE's style embeddings (32 numbers per clip) of 8 real training pieces per genre, projected onto their two main directions. Transfer moves a clip's style toward the target: <code>z<sub>s</sub>′ = (1 − s)·z<sub>s</sub> + s·target</code>.</p>
+          </div>
         </div>
       </div>
-      <div class="brand">
-        <span class="brand-orb" aria-hidden="true"></span>
-        <h1 class="brand-text">Mindscape <small>Genre transfer demo</small></h1>
-      </div>
-    </header>
-
-    <!-- Transport -->
-    <section class="transport" aria-label="Playback controls">
-      <button class="icon-btn glass" id="favBtn" type="button" aria-label="Favourite this track" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path class="heart" d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/></svg>
-      </button>
-      <div class="transport-center">
-        <div class="transport-pill glass">
-          <button class="icon-btn bare" id="prevBtn" type="button" aria-label="Previous track">
-            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="6" width="2.2" height="12" rx="1"/><path d="M18.5 6.6v10.8a.8.8 0 0 1-1.25.66L9.5 12.66a.8.8 0 0 1 0-1.32l7.75-5.4a.8.8 0 0 1 1.25.66z"/></svg>
-          </button>
-          <button class="icon-btn bare" id="nextBtn" type="button" aria-label="Next track">
-            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="16.8" y="6" width="2.2" height="12" rx="1"/><path d="M5.5 6.6v10.8a.8.8 0 0 0 1.25.66l7.75-5.4a.8.8 0 0 0 0-1.32L6.75 5.94a.8.8 0 0 0-1.25.66z"/></svg>
-          </button>
-        </div>
-        <button class="play-orb" id="playBtn" type="button" aria-label="Play">
-          <span class="orb-ring" aria-hidden="true"></span>
-          <svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.8v12.4a1 1 0 0 0 1.52.85l9.9-6.2a1 1 0 0 0 0-1.7l-9.9-6.2a1 1 0 0 0-1.52.85z"/></svg>
-          <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.2"/></svg>
-        </button>
-      </div>
-      <button class="icon-btn glass" id="queueBtn" type="button" aria-label="Show tracks">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h12M4 12h12M4 17h7"/><path d="M15.5 14.5v5l4-2.5z" fill="currentColor" stroke="none"/></svg>
-      </button>
+      <p class="privacy" id="privacy"></p>
     </section>
 
-    <!-- Tabs -->
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button class="tab" role="tab" id="tab-style" aria-selected="true" aria-controls="panel-style" type="button">Style &amp; Strength</button>
-      <button class="tab" role="tab" id="tab-tracks" aria-selected="false" aria-controls="panel-tracks" type="button" tabindex="-1">Tracks</button>
-      <button class="tab" role="tab" id="tab-about" aria-selected="false" aria-controls="panel-about" type="button" tabindex="-1">How it works</button>
-      <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
-    </nav>
+    <!-- ============================== COMPARE ============================== -->
+    <section class="view page" id="view-compare" data-view="compare" aria-labelledby="compareTitle" hidden>
+      <header class="page-head">
+        <p class="eyebrow">Gallery · same inputs, three models</p>
+        <h1 id="compareTitle">Compare the models side by side</h1>
+        <p class="lede">Four 29-second excerpts, one per genre, each sent to the three other genres by every model, next to a real clip of the target genre. Playback keeps its place when you switch, so you hear the same moment.</p>
+      </header>
+      <div class="compare-bar">
+        <div class="segmented" role="radiogroup" aria-label="Source clip" id="compareSources"></div>
+        <button class="btn btn-ghost" id="compareSourcePlay" type="button" aria-pressed="false">▶ Source</button>
+      </div>
+      <div class="compare-grid" id="compareGrid"></div>
+      <p class="fine compare-note">Numbers under each output: <b>notes kept</b> = chroma similarity with the source (1 = same notes over time, 0.04 = unrelated pieces); <b>sounds like</b> = CLAP zero-shot probability of the target genre (an independent judge, right on 7 of the 8 real clips). One clip per direction: listen, don't over-read small differences.</p>
+      <p class="fine" id="compareCredit"></p>
+    </section>
 
-    <div class="panels">
-      <!-- Style & strength -->
-      <section class="panel is-active" id="panel-style" role="tabpanel" aria-labelledby="tab-style">
-        <div class="wheel-wrap">
-          <div class="wheel-disc" aria-hidden="true"></div>
-          <svg class="wheel" id="wheel" viewBox="-200 -200 400 400" role="group" aria-label="Style wheel. The outer ring picks the genre, the inner ring the strength, the centre switches between original and styled."></svg>
-          <button class="icon-btn glass side side-tl" id="uploadBtn" type="button" aria-label="Upload an audio clip">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
-          </button>
-          <button class="icon-btn glass side side-tr" id="promptBtn" type="button" aria-label="Describe a custom style">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="M13 7l4 4"/></svg>
-          </button>
-          <button class="icon-btn glass side side-bl ab-btn" id="abBtn" type="button" aria-label="Compare with the original" aria-pressed="false"><span>A/B</span></button>
-          <button class="icon-btn glass side side-br" id="infoBtn" type="button" aria-label="About this output">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5c-1.8-1.4-4.3-1.9-7.5-1.5v13c3.2-.4 5.7.1 7.5 1.5 1.8-1.4 4.3-1.9 7.5-1.5V5c-3.2-.4-5.7.1-7.5 1.5z"/><path d="M12 6.5v13"/></svg>
-          </button>
+    <!-- ============================== MODELS ============================== -->
+    <section class="view page" id="view-models" data-view="models" aria-labelledby="modelsTitle" hidden>
+      <header class="page-head">
+        <p class="eyebrow">Architectures · data · training</p>
+        <h1 id="modelsTitle">Three ways to change a genre</h1>
+        <p class="lede">A model we designed and trained from scratch, a large diffusion model we fine-tuned, and an autoregressive model conditioned on the melody, plus a symbolic baseline. All share the same four genres: classical, jazz, metal and pop.</p>
+      </header>
+
+      <article class="model-article card" id="m-vae">
+        <div class="model-title">
+          <span class="swatch s1" aria-hidden="true"></span>
+          <h2>Mindscape VAE <small>ours, trained from scratch</small></h2>
+          <span class="chip chip-static">runs in your browser</span>
         </div>
+        <p>A variational autoencoder on log-mel spectrograms that separates <em>what is played</em> from <em>how it sounds</em>. The content encoder keeps 32 numbers every ~46 ms (its tone colour is removed by mean subtraction and instance norm); the style encoder pools a whole window into 32 numbers. The decoder only gets tone colour back through the style, via FiLM.</p>
+        <pre class="diagram" aria-label="Diagram of the VAE">               ┌─► content encoder ─► z<sub>c</sub> (32 × 21.5 per second) ─┐
+audio ─► mel ──┤                                                ├─► decoder ─► mel ─► vocoder ─► audio
+               └─► style encoder ───► z<sub>s</sub> (32 per window) ────────┘
+transfer:  z<sub>s</sub>′ = (1 − s)·z<sub>s</sub> + s·target     target = one real training piece's style (or the genre average)
+loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</sub>)</pre>
+        <dl class="facts">
+          <div><dt>Parameters</dt><dd>8.05 M</dd></div>
+          <div><dt>Audio</dt><dd>44.1 kHz · 128 mels · hop 512 (BigVGAN's settings)</dd></div>
+          <div><dt>Training crops</dt><dd>256 frames ≈ 3 s, genre-balanced</dd></div>
+          <div><dt>Paired training</dt><dd>half the examples are the same notes re-played on another genre's instruments</dd></div>
+          <div><dt>Vocoder</dt><dd>Griffin-Lim in the browser; BigVGAN v2 on the server if downloaded</dd></div>
+          <div><dt>In the browser</dt><dd>ONNX encoder + decoder, mel and Griffin-Lim ported to JavaScript and checked against PyTorch (mel error &lt; 10<sup>−3</sup>)</dd></div>
+        </dl>
+        <h3>Data and preprocessing</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>classical</th><th>pop</th><th>metal</th><th>jazz</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Source</th><td>MusicNet MIDI</td><td>Kaggle music_midi_dataset</td><td>metal-midi.grahamdowney.com</td><td>Lakh MIDI (Jazz in Tagtraum and AllMusic)</td></tr>
+            <tr><th scope="row">Files → unique pieces</th><td>330 → 304</td><td>51 → 49</td><td>155 → 153</td><td>64 → 63</td></tr>
+            <tr><th scope="row">Train / val / test pieces</th><td>212 / 46 / 46</td><td>35 / 7 / 7</td><td>107 / 23 / 23</td><td>45 / 9 / 9</td></tr>
+            <tr><th scope="row">Train minutes (augmented)</th><td>215</td><td>186</td><td>212</td><td>174</td></tr>
+          </tbody>
+        </table></div>
+        <p class="fine">All audio is synthesised from MIDI with one soundfont; pieces of one composition never cross splits; only train is transposed. Source: <code>model/README.md</code>.</p>
+        <h3>Hyperparameter experiments</h3>
+        <ul class="ticks">
+          <li><b>β (KL weight)</b> swept 0.01 / 0.05 / 0.10 by a rule fixed before scoring (harmonic mean of judge and chroma): 0.361 / 0.394 / <b>0.411</b> → β = 0.10.</li>
+          <li><b>Pair rate</b> 0.5 vs 0.8: tied at 0.538; 0.5 kept because it preserves notes slightly better.</li>
+          <li><b>Target style</b>: in the earlier two-genre runs, one real piece's style beat the genre average in pop → classical by +0.35 [0.20, 0.50] (seed 0), so the four-genre model uses one real piece by default.</li>
+          <li><b>Training length</b> 6 000 vs 18 000 steps: +0.019 [0.005, 0.033] on the test split.</li>
+        </ul>
+      </article>
 
-        <div class="sliders">
-          <div class="slider" data-kind="strength">
-            <div class="slider-head"><label for="strength">Strength</label><output id="strengthOut" for="strength">Balanced</output></div>
-            <input type="range" id="strength" min="0" max="100" value="55" step="1">
-            <div class="slider-scale" aria-hidden="true"><span>Faithful</span><span>Balanced</span><span>Transformed</span></div>
-          </div>
-          <div class="slider" data-kind="mood">
-            <div class="slider-head"><label for="mood">Mood</label><output id="moodOut" for="mood">Neutral</output></div>
-            <input type="range" id="mood" min="0" max="100" value="50" step="1">
-            <div class="slider-scale" aria-hidden="true"><span>Dark</span><span>Neutral</span><span>Bright</span></div>
+      <article class="model-article card" id="m-ace">
+        <div class="model-title">
+          <span class="swatch s2" aria-hidden="true"></span>
+          <h2>ACE-Step 1.5 + LoRA <small>fine-tuned by the team</small></h2>
+          <span class="chip chip-static">GPU server · gallery</span>
+        </div>
+        <p>An open latent diffusion transformer (≈2 B-parameter DiT; MIT licence) that works on 48 kHz stereo audio compressed to 64-dimensional latents at 25 Hz, with a flow objective distilled to about 8 sampling steps (turbo). Its <em>Cover</em> task re-renders a source recording from a caption; <code>audio_cover_strength</code> sets how closely it follows the source (1.0 = keep the structure; its documentation suggests 0.2 for style transfer).</p>
+        <p>We fine-tune it with <b>LoRA</b>: small low-rank matrices added to the frozen weights (Hu et al., 2022), trained on genre clips so that the caption "jazz" means <em>our</em> jazz. The literature calls LoRA for audio-to-audio transfer promising but unproven, which is why we measure it.</p>
+        <dl class="facts">
+          <div><dt>Strength presets</dt><dd>audio_cover_strength 0.6 / 0.4 / 0.2</dd></div>
+          <div><dt>Adapters</dt><dd>PEFT folders, one per genre or shared; loaded on the server</dd></div>
+          <div><dt>Data</dt><dd>the diffusion track uses GTZAN audio (<code>model/README.md</code>)</dd></div>
+          <div><dt>Gallery settings</dt><dd>not stored with the files</dd></div>
+        </dl>
+      </article>
+
+      <article class="model-article card" id="m-musicgen">
+        <div class="model-title">
+          <span class="swatch s3" aria-hidden="true"></span>
+          <h2>MusicGen <small>melody-conditioned</small></h2>
+          <span class="chip chip-static">GPU server · gallery</span>
+        </div>
+        <p>A single-stage autoregressive transformer that predicts EnCodec codec tokens (32 kHz) from a text description (Copet et al., 2023). MusicGen-Melody also conditions on the <b>chromagram</b> of a reference recording, so the output re-plays the upload's melody and harmony in the genre the text asks for. It does not "edit" the recording: it composes a new performance around the extracted melody.</p>
+        <dl class="facts">
+          <div><dt>Strength presets</dt><dd>classifier-free guidance 2.0 / 3.0 / 4.5</dd></div>
+          <div><dt>Server checkpoint</dt><dd>facebook/musicgen-melody</dd></div>
+          <div><dt>Licence</dt><dd>code MIT, <b>weights CC BY-NC 4.0</b> (non-commercial)</dd></div>
+          <div><dt>Gallery settings</dt><dd>rendered by the team; settings not stored with the files</dd></div>
+        </dl>
+      </article>
+
+      <article class="model-article card" id="m-midi">
+        <div class="model-title">
+          <span class="swatch s0" aria-hidden="true"></span>
+          <h2>MIDI baseline <small>pretrained parts, not trained by us</small></h2>
+          <span class="chip chip-static">runs in your browser</span>
+        </div>
+        <p>A symbolic route for comparison: <b>Basic Pitch</b> (Spotify) transcribes the clip to MIDI; our analysis finds beats, key, chords and melody; a recipe per genre writes new parts on the song's beat grid (with <b>Magenta</b> Coconet, DrumsRNN, GrooVAE and ImprovRNN at Bold); a soundfont renders it back to audio. It changes the arrangement completely but loses the original sound.</p>
+        <dl class="facts">
+          <div><dt>Strength presets</dt><dd>Subtle re-orchestrates the transcription · Balanced keeps the melody over a new accompaniment · Bold adds the Magenta parts</dd></div>
+          <div><dt>Licences</dt><dd>Basic Pitch and Magenta.js Apache-2.0 · FluidR3_GM soundfont CC BY 3.0</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <!-- ============================== RESULTS ============================== -->
+    <section class="view page" id="view-results" data-view="results" aria-labelledby="resultsTitle" hidden>
+      <header class="page-head">
+        <p class="eyebrow">Evaluation</p>
+        <h1 id="resultsTitle">How well does each model change the genre and keep the piece?</h1>
+        <p class="lede">Two things pull against each other: sounding like the target genre, and still being the same piece. We measure both on the 12 gallery directions with judges that none of the models were tuned on, next to an unchanged input (the floor) and a real clip of the target genre (the ceiling for genre).</p>
+      </header>
+      <div class="tiles" id="tiles"></div>
+      <div class="card viz-card">
+        <h2 class="viz-title">Notes kept vs target genre, one dot per output (12 per model)</h2>
+        <div class="legend" id="scatterLegend"></div>
+        <div id="scatter" class="scatter-host"></div>
+        <p class="fine">x: chroma similarity with the source · y: CLAP zero-shot P(target genre). Large rings = each model's mean. Gray: the unchanged source (x = 1) and the real target-genre clips (the references). One clip per direction, so this is illustrative, not a significance test.</p>
+      </div>
+      <div class="card viz-card">
+        <div class="viz-head">
+          <h2 class="viz-title" id="heatTitle">Per direction</h2>
+          <div class="segmented small" role="radiogroup" aria-label="Metric" id="heatMetric">
+            <button type="button" role="radio" data-metric="hm" aria-checked="true">Combined</button>
+            <button type="button" role="radio" data-metric="clap_target" aria-checked="false">Sounds like target</button>
+            <button type="button" role="radio" data-metric="chroma" aria-checked="false">Notes kept</button>
           </div>
         </div>
-        <p class="stage-hint desk-only">Tap the centre of the wheel to compare with the original · <kbd>Space</kbd> plays and pauses</p>
-      </section>
+        <div class="heat-grid" id="heatGrid"></div>
+        <p class="fine">Combined = harmonic mean of CLAP P(target) and chroma, the same kind of rule the VAE was tuned with. Rows are the source genre, columns the target.</p>
+      </div>
+      <details class="card table-view">
+        <summary>Table view: every output and judge score</summary>
+        <div class="table-wrap" id="metricsTable"></div>
+      </details>
 
-      <!-- Tracks -->
-      <section class="panel" id="panel-tracks" role="tabpanel" aria-labelledby="tab-tracks" inert>
-        <h2 class="col-title desk-only">Library</h2>
-        <ul class="track-list" id="trackList"></ul>
-        <p class="panel-note">Uploads stay in your browser: they are transcribed, re-arranged and rendered on this device. Up to 60 s; clear melodies and chords work best.</p>
-      </section>
+      <div class="card">
+        <h2>The VAE's own evaluation (held-out pieces, 12 directions)</h2>
+        <p>Headline: mean over the 12 directions of harmonic_mean(judge, chroma) with one real piece's style. The first judge was fixed before scoring; the second, blur-robust judge was added afterwards because the decoder's blur hides classical timbre from the first. Source: <code>model/README.md</code>.</p>
+        <div class="table-wrap"><table class="num">
+          <thead><tr><th></th><th>Validation · first judge</th><th>Validation · blur-robust</th><th>Test · first judge</th><th>Test · blur-robust</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Unchanged input</th><td>0.180</td><td>0.182</td><td>0.143</td><td>0.161</td></tr>
+            <tr><th scope="row">EQ matching</th><td>0.237</td><td>0.221</td><td>0.209</td><td>0.194</td></tr>
+            <tr><th scope="row">VAE, 6 000 steps</th><td>0.349</td><td>0.449</td><td>0.352</td><td>0.433</td></tr>
+            <tr><th scope="row">VAE, 18 000 steps</th><td>0.381</td><td>0.468</td><td>0.371</td><td>0.444</td></tr>
+            <tr><th scope="row">References (same notes, real line-ups)</th><td>0.493</td><td>0.495</td><td>0.471</td><td>0.478</td></tr>
+          </tbody>
+        </table></div>
+        <p class="fine">The VAE closes most of the gap between the unchanged input and the references. Toward classical it fails under the first judge (decoder blur) and reaches 0.43–0.50 under the second. Its data is synthetic, so expect weaker results on real recordings such as the gallery clips.</p>
+      </div>
 
-      <!-- How it works -->
-      <section class="panel" id="panel-about" role="tabpanel" aria-labelledby="tab-about" inert>
-        <button class="icon-btn glass about-close desk-only" id="aboutClose" type="button" aria-label="Close how it works">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-        <article class="card glass">
-          <h2>Re-imagine a piece in another genre</h2>
-          <p>Upload an MP3, pick a genre on the outer ring and choose how far to go with the inner ring or the Strength slider. Tap the centre to switch between the original and the styled version. Playback keeps its place when you switch.</p>
-        </article>
-        <ol class="steps">
-          <li class="step glass"><span class="step-n">1</span><span class="step-t">MP3 → MIDI</span><span class="step-d">Basic Pitch transcription</span></li>
-          <li class="step glass"><span class="step-n">2</span><span class="step-t">Analyse</span><span class="step-d">beats, key, chords, melody</span></li>
-          <li class="step glass"><span class="step-n">3</span><span class="step-t">MIDI → genre</span><span class="step-d">arranger + Magenta models</span></li>
-          <li class="step glass"><span class="step-n">4</span><span class="step-t">MIDI → MP3</span><span class="step-d">soundfont render</span></li>
-        </ol>
-        <article class="card glass">
-          <h3>The pipeline (runs in your browser)</h3>
-          <ul class="model-list">
-            <li><strong>Basic Pitch</strong> (Spotify, pretrained): polyphonic transcription of the audio into MIDI notes.</li>
-            <li><strong>Analysis</strong>: beat tracking, key (Krumhansl–Kessler), one chord per beat (templates + Viterbi) and the melody line.</li>
-            <li><strong>Genre arranger</strong>: a recipe per genre re-writes the MIDI with its instruments, grooves, voicings and bass lines. <em>Subtle</em> re-orchestrates the transcription, <em>Balanced</em> keeps the melody over a new accompaniment, <em>Bold</em> adds AI-generated parts.</li>
-            <li><strong>Magenta models</strong> (Google, pretrained, used at Bold): Coconet harmonises the melody in Bach style (Classical, Ambient), DrumsRNN writes drum fills, GrooVAE humanises the groove, ImprovRNN answers the melody over the chords (Jazz).</li>
-            <li><strong>Renderer</strong>: FluidR3_GM soundfont samples, synthesised drums and genre effects, rendered offline and matched in loudness to your clip. Download it as MP3 or MIDI.</li>
+      <div class="card">
+        <h2>What we can and cannot conclude</h2>
+        <ul class="ticks">
+          <li><b>MusicGen</b> moves furthest toward the target genre on the gallery set while keeping about as many notes as the others: it re-composes around the melody.</li>
+          <li><b>The VAE</b> keeps notes at a similar level and moves toward the target less than MusicGen; its sound is limited by the Griffin-Lim vocoder and by training on synthesised audio.</li>
+          <li><b>ACE-Step + LoRA</b> keeps slightly more notes than the others but moves least toward the target at the settings the team used (not stored with the files). Its documented way to push further is a lower <code>audio_cover_strength</code>, which we have not measured yet.</li>
+          <li>Each direction has one clip, the CLAP judge is zero-shot, and nobody has listened blind yet: a listening test is the next step.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================== ABOUT ============================== -->
+    <section class="view page" id="view-about" data-view="about" aria-labelledby="aboutTitle" hidden>
+      <header class="page-head">
+        <p class="eyebrow">Advanced AI · Group Project II · IE University · 2026</p>
+        <h1 id="aboutTitle">Exploring style transfer in music generation</h1>
+        <p class="lede">Our answer to the brief: a system that transfers the style of one genre onto a piece while keeping its structure and melody, built three ways and evaluated side by side.</p>
+      </header>
+
+      <div class="card">
+        <h2>The brief, and where each part is</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Brief</th><th>Our answer</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Literature review: techniques, architectures, tools</th><td><a data-repo="docs/LITERATURE_REVIEW.md">Literature review</a> (84 references), summary below</td></tr>
+            <tr><th scope="row">Collect and preprocess a diverse MIDI/audio dataset</th><td>MusicNet, Kaggle pop MIDI, metal-midi and Lakh jazz MIDI for the VAE; GTZAN audio for the diffusion track (<a href="#models">Models</a>)</td></tr>
+            <tr><th scope="row">Explore, choose and train architectures; tune hyperparameters</th><td>VAE trained from scratch (β, pair rate, steps); ACE-Step fine-tuned with LoRA; MusicGen as a melody-conditioned comparison</td></tr>
+            <tr><th scope="row">Extract style embeddings</th><td>The VAE's style encoder <i>z</i><sub>s</sub> (genre centroids and real-piece examples, shown in the Studio's style map); CLAP embeddings as an independent judge</td></tr>
+            <tr><th scope="row">Apply the extracted style to other compositions</th><td>Style interpolation (VAE), captioned Cover + LoRA (ACE-Step), text + chroma conditioning (MusicGen): try it in the <a href="#studio">Studio</a></td></tr>
+            <tr><th scope="row">Deliverables: document · code · presentation</th><td><a data-repo="docs">docs/</a> · <a data-repo="">this repository</a> · this site (<a href="#compare">Compare</a> and <a href="#results">Results</a> are made for the presentation)</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>What the literature says</h2>
+          <ul class="ticks">
+            <li><b>"Genre" is timbre + composition + performance.</b> Most audio methods mainly change timbre.</li>
+            <li><b>Strength is the central trade-off</b>: the stronger the change, the less melody, rhythm and form survive. Every method has this knob.</li>
+            <li><b>2026 open models converged</b> on latent diffusion transformers with flow objectives (ACE-Step 1.5, Stable Audio 3); their Cover / audio-to-audio modes are documented only by their vendors.</li>
+            <li><b>Per-genre autoencoders mainly change timbre</b>; a mel-spectrogram model plus a vocoder is the cheap way to build one.</li>
+            <li><b>No benchmark exists</b> for audio genre transfer, so evaluate with a trade-off, not one number.</li>
           </ul>
-        </article>
-        <article class="card glass">
-          <h3>About this demo</h3>
-          <p>The <em>In the Hall of the Mountain King</em> preview (Grieg, 1875, public domain) is synthesised live in your browser in Classical and Rock arrangements; it is not a model output. Upload your own clip to try all eight genres. The pen button turns a text prompt (“swing”, “orchestral”, “bold techno”…) into a genre and strength. Mood shapes the tone as you listen.</p>
-          <p class="muted">Credits: Basic Pitch (Spotify, Apache-2.0) · Magenta.js (Google, Apache-2.0) · FluidR3_GM soundfont by Frank Wen (CC BY 3.0) via midi-js-soundfonts · lamejs (LGPL-3.0) · @tonejs/midi (MIT).</p>
-          <p class="muted">Advanced AI · Group Project II: Exploring Style Transfer in Music Generation · IE University · 2026</p>
-        </article>
-      </section>
-    </div>
-
-    <button class="sheet-handle" id="sheetBtn" type="button" aria-label="Compare models" aria-expanded="false" aria-controls="sheet">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
-    </button>
-
-    <div class="sheet glass" id="sheet" role="region" aria-label="Compare models" aria-hidden="true" inert>
-      <div class="sheet-grip" aria-hidden="true"></div>
-      <h2 class="col-title desk-only">Listen &amp; compare</h2>
-      <div class="sheet-row">
-        <h2 class="sheet-title">Listen to</h2>
-        <div class="segmented" role="radiogroup" aria-label="Original or styled">
-          <button type="button" role="radio" data-ab="original" aria-checked="false">Original</button>
-          <button type="button" role="radio" data-ab="styled" aria-checked="true">Styled</button>
+          <p class="fine">From the <a data-repo="docs/LIT_REVIEW_SUMMARY.md">review summary</a>.</p>
+        </div>
+        <div class="card">
+          <h2>Ethics, data and licences</h2>
+          <ul class="ticks">
+            <li><b>Every styled clip is labelled AI-generated</b>, in the player and in the file name of every download.</li>
+            <li><b>Privacy.</b> The VAE and the MIDI baseline run on your device; nothing is uploaded. ACE-Step and MusicGen only run on a server you connect yourself, and the site says so before each run.</li>
+            <li><b>Gallery audio</b> comes from the GTZAN genre collection (Tzanetakis &amp; Cook, 2002), used for non-commercial teaching and research; rights stay with the rights holders. We take clips down on request.</li>
+            <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published.</li>
+            <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · BigVGAN MIT (trained partly on MusicNet recordings, disclosed when used).</li>
+            <li><b>Bias.</b> Four Western genres, synthetic training audio for the VAE, a Western-centric CLAP judge: results say little about other music.</li>
+          </ul>
         </div>
       </div>
-      <div class="stat-row desk-only">
-        <div class="stat">
-          <span class="stat-k">Strength</span>
-          <span class="stat-v" id="statStrength">55%</span>
-          <span class="stat-sub" id="statPreset">Balanced</span>
-          <span class="stat-ring" id="statRing" aria-hidden="true"></span>
-        </div>
-        <div class="stat">
-          <span class="stat-k">Hearing</span>
-          <span class="stat-v" id="statGenre">Classical</span>
-          <span class="stat-sub" id="statMode">Styled version</span>
-        </div>
-      </div>
-      <h2 class="sheet-title">Model</h2>
-      <div class="model-pills" id="modelPills" role="radiogroup" aria-label="Model"></div>
-      <p class="sheet-note" id="modelNote"></p>
-      <div class="downloads" id="downloads" hidden>
-        <h2 class="sheet-title">Download</h2>
-        <div class="model-pills">
-          <button type="button" class="pill" id="dlMp3" disabled>Styled MP3</button>
-          <button type="button" class="pill" id="dlMidi" disabled>Styled MIDI</button>
-          <button type="button" class="pill" id="dlSrc" disabled>Transcribed MIDI</button>
-        </div>
-      </div>
-      <dl class="details desk-only">
-        <div><dt>Track</dt><dd id="dTrack">—</dd></div>
-        <div><dt>Mood</dt><dd id="dMood">Neutral</dd></div>
-        <div><dt>Source</dt><dd id="dSource">—</dd></div>
-      </dl>
-      <p class="disclosure"><span class="dot" aria-hidden="true"></span>Styled audio is AI-generated. Uploads never leave your browser.</p>
-    </div>
 
-    <div class="scrim" id="scrim" aria-hidden="true"></div>
-    <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+      <div class="card">
+        <h2>Credits</h2>
+        <p class="fine">Models and tools: ACE-Step 1.5 (MIT) · MusicGen (Meta; code MIT, weights CC BY-NC 4.0) · LAION-CLAP (judge) · ONNX Runtime Web (MIT) · BigVGAN (NVIDIA, MIT) · Basic Pitch (Spotify, Apache-2.0) · Magenta.js (Google, Apache-2.0) · FluidR3_GM soundfont (CC BY 3.0) · lamejs (LGPL-3.0) · @tonejs/midi (MIT). Data: MusicNet, Kaggle music_midi_dataset, metal-midi.grahamdowney.com, Lakh MIDI, GTZAN. Fonts: Geist (SIL OFL).</p>
+        <p class="fine">Advanced AI · Group Project II · IE University · 2026 · <a data-repo="">Source code on GitHub</a></p>
+      </div>
+    </section>
   </main>
 
-  <p class="site-foot">Mindscape · genre-transfer demo · Advanced AI Group Project II</p>
+  <nav class="tabbar" aria-label="Sections">
+    <a href="#studio" data-nav="studio">Studio</a>
+    <a href="#compare" data-nav="compare">Compare</a>
+    <a href="#models" data-nav="models">Models</a>
+    <a href="#results" data-nav="results">Results</a>
+    <a href="#about" data-nav="about">About</a>
+  </nav>
 
-  <dialog class="dialog glass" id="promptDialog" aria-labelledby="promptTitle">
-    <form method="dialog">
-      <h2 id="promptTitle">Describe the style</h2>
-      <p class="dialog-sub">For example: “string quartet in a concert hall”, “subtle lo-fi for studying” or “bold heavy metal”.</p>
-      <textarea id="promptText" rows="3" maxlength="300" placeholder="Your style prompt…"></textarea>
-      <p class="dialog-hint">Keywords pick the genre, the strength (subtle / bold) and the mood (dark / bright).</p>
+  <dialog class="dialog" id="serverDialog" aria-labelledby="serverTitle">
+    <form method="dialog" id="serverForm">
+      <h2 id="serverTitle">Connect a GPU model server</h2>
+      <p class="dialog-sub">ACE-Step + LoRA and MusicGen need a GPU, so they cannot run on GitHub Pages. Start the team's server (for example on a free Colab GPU with <a id="colabLink" target="_blank" rel="noopener">this notebook</a>), then paste the address it prints. Uploads you transform with these models are sent to that server.</p>
+      <label class="field"><span>Server address</span><input type="url" id="serverUrl" placeholder="https://something.trycloudflare.com" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Access key (if the server prints one)</span><input type="password" id="serverKey" autocomplete="off"></label>
+      <div class="server-status" id="serverStatus" role="status" aria-live="polite"></div>
       <div class="dialog-actions">
-        <button class="btn btn-ghost" value="cancel" type="submit">Cancel</button>
-        <button class="btn btn-primary" value="save" type="submit">Save prompt</button>
+        <button class="btn btn-ghost" type="button" id="serverDisconnect">Disconnect</button>
+        <button class="btn btn-ghost" value="close" type="submit">Close</button>
+        <button class="btn btn-primary" type="button" id="serverConnect">Connect</button>
       </div>
     </form>
   </dialog>
-  <input type="file" id="fileInput" accept="audio/*" hidden>
 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
   <script src="js/background.js"></script>
   <script src="js/audio-core.js"></script>
-  <script src="js/synth.js"></script>
   <script src="js/player.js"></script>
   <script src="js/wheel.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/server.js"></script>
+  <script src="js/vae/vae.js"></script>
   <script src="js/midi/analyse.js"></script>
   <script src="js/midi/arranger.js"></script>
   <script src="js/midi/genres.js"></script>
@@ -219,6 +416,7 @@
   <script src="js/midi/render.js"></script>
   <script src="js/midi/export.js"></script>
   <script src="js/midi/pipeline.js"></script>
+  <script src="js/views.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
