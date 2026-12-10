@@ -66,7 +66,7 @@ Every setting in `TrainConfig` is a flag, e.g. `--beta 0.05 --content-dim 16`.
 To hear inputs and outputs side by side: `python runs/listen/make_listen.py`, then open
 `runs/listen/index.html`.
 
-Tune on the validation split. Run `--split test` once, for the report. It has not been run yet.
+Tune on the validation split. The four-genre runs were scored on `--split test` once, on 2026-12-10; the two-genre runs never were.
 
 ## Files
 
@@ -145,7 +145,22 @@ in `runs/g4_judges.log` and the methodology doc.
 - The blur-robust judge (same network and data, half of training clips blurred; it passed all five
   checks fixed in advance, the last narrowly) scores toward classical at 0.40-0.65 vs references
   0.51-0.73. Toward metal from jazz and pop stays weak (0.24-0.32 vs 0.40).
-- Next step: a sharper decoder (e.g. an adversarial loss). The test split is still unscored.
+- Next step: a sharper decoder (e.g. an adversarial loss).
+
+**Test split** (scored once on 2026-12-10, rule written first in `runs/g4_plan.txt`):
+
+| | First judge | Blur-robust judge |
+|---|--:|--:|
+| Unchanged input | 0.143 | 0.161 |
+| EQ matching | 0.209 | 0.194 |
+| `g4` (6000 steps) | 0.352 | 0.433 |
+| `g4L` (18000 steps) | 0.371 | 0.444 |
+| References | 0.471 | 0.478 |
+
+The 18000-step gain holds on test: +0.019 [0.005, 0.033] (first judge, bootstrap over pieces),
+smaller than on validation (+0.032). The same pattern as validation: toward classical fails under
+the first judge (0.03-0.09) and reaches 0.43-0.50 under the second (references 0.41-0.57).
+`runs/g4L_s0/best.pt` is the recommended demo model (its two seeds score within 0.013 on test).
 
 ### v2: paired training (added 2026-12-08)
 
