@@ -31,7 +31,7 @@ def fake_data(root):
             np.save(root / f"ref_{file}", (mel + (2.0 if other == "pop" else -2.0)).astype("float16"))
             items.append({"mel": file, "genre": genre, "split": name, "frames": 300, "id": file,
                           "references": {other: [f"ref_{file}"]}})
-    (root / "manifest.json").write_text(json.dumps({"items": items}))
+    (root / "manifest.json").write_text(json.dumps({"genres": ["classical", "pop"], "items": items}))
 
 
 class TrainTest(unittest.TestCase):
@@ -92,6 +92,20 @@ class ProbeTest(unittest.TestCase):
         for colour in (-2.0, 2.0):
             probs = probe.genre_probs(self.model, colour + torch.randn(128, 300))
             self.assertLess(float(probs[:2].max()), 0.3)
+
+
+class DegradeTest(unittest.TestCase):
+    def test_blurs_and_flattens_but_keeps_the_overall_level(self):
+        x = torch.randn(3, 128, 64)
+        y = probe.degrade(x, torch.Generator().manual_seed(0))
+        self.assertEqual(y.shape, x.shape)
+        self.assertTrue(torch.allclose(y.mean((1, 2)), x.mean((1, 2)), atol=0.02))
+        self.assertLess(float(y.std()), float(x.std()))
+
+    def test_smoothing_keeps_a_constant_signal(self):
+        x = torch.full((128, 40), 2.5)
+        for dim in (0, 1):
+            self.assertTrue(torch.allclose(probe.smooth(x, 2.0, dim), x))
 
 
 class SummaryTest(unittest.TestCase):

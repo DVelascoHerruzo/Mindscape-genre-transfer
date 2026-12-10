@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from . import losses
-from .config import CROP_FRAMES, DATA_DIR, RUNS_DIR
+from .config import CROP_FRAMES, PROCESSED_DIR, RUNS_DIR
 from .dataset import MelDataset
 from .networks import ModelConfig, StyleVAE
 from .transfer import Bundle, pick_device
@@ -191,10 +191,10 @@ def main():
     args = vars(parser.parse_args())
     name, checkpoint = args.pop("name"), args.pop("add_examples")
     if checkpoint:
-        add_examples(checkpoint, DATA_DIR / "processed", pick_device())
+        add_examples(checkpoint, PROCESSED_DIR, pick_device())
         print("added example styles to", checkpoint)
         return
-    run(TrainConfig(**args), DATA_DIR / "processed", RUNS_DIR / name, pick_device(),
+    run(TrainConfig(**args), PROCESSED_DIR, RUNS_DIR / name, pick_device(),
         log=lambda line: print(line, flush=True))
 
 

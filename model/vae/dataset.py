@@ -6,17 +6,17 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .config import GENRES
-
 
 class MelDataset:
-    def __init__(self, root, split, genres=GENRES, pairs=False):
+    def __init__(self, root, split, genres=None, pairs=False):
+        """genres defaults to the genres the data was built with, in the same order."""
         self.root = Path(root)
         path = self.root / "manifest.json"
         if not path.exists():
             raise FileNotFoundError(f"{path} not found; run `python -m vae.prepare` first")
-        self.genres = genres
-        self.items = [i for i in json.loads(path.read_text())["items"] if i["split"] == split]
+        manifest = json.loads(path.read_text())
+        self.genres = genres = tuple(manifest["genres"] if genres is None else genres)
+        self.items = [i for i in manifest["items"] if i["split"] == split]
         self.mels = [np.load(self.root / i["mel"]).astype("float32") for i in self.items]
         self.by_genre = [[n for n, i in enumerate(self.items) if i["genre"] == g] for g in genres]
         for genre, members in zip(genres, self.by_genre):

@@ -22,7 +22,7 @@ import numpy as np
 import torch
 
 from . import audio, baselines, probe, vocoder
-from .config import DATA_DIR, RUNS_DIR, SAMPLE_RATE, HOP
+from .config import HOP, PROBE_PATH, PROCESSED_DIR, RUNS_DIR, SAMPLE_RATE
 from .dataset import MelDataset
 from .transfer import Bundle, pick_device
 
@@ -67,12 +67,12 @@ def summarise(rows):
 
 def evaluate(name, split, checkpoint, examples=2):
     device = pick_device()
-    root, out_dir = DATA_DIR / "processed", RUNS_DIR / name / f"eval_{split}"
+    root, out_dir = PROCESSED_DIR, RUNS_DIR / name / f"eval_{split}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     bundle = Bundle.load(RUNS_DIR / name / checkpoint, device)
     judge = probe.Probe(len(bundle.genres)).to(device).eval()
-    judge.load_state_dict(torch.load(RUNS_DIR / "probe.pt", map_location=device, weights_only=True))
+    judge.load_state_dict(torch.load(PROBE_PATH, map_location=device, weights_only=True))
     stats = [(m.to(device), s.to(device)) for m, s in MelDataset(root, "train").genre_stats()]
     data = MelDataset(root, split)
 

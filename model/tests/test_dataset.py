@@ -19,7 +19,7 @@ class DatasetTest(unittest.TestCase):
         for i, (genre, name, value) in enumerate(specs):
             np.save(root / f"{i}.npy", np.full((128, 400), value, dtype="float16"))
             items.append({"mel": f"{i}.npy", "genre": genre, "split": name, "frames": 400, "id": str(i)})
-        (root / "manifest.json").write_text(json.dumps({"items": items}))
+        (root / "manifest.json").write_text(json.dumps({"genres": ["classical", "pop"], "items": items}))
         self.root = root
 
     def tearDown(self):
@@ -58,7 +58,7 @@ class PairedBatchTest(unittest.TestCase):
              "references": {"pop": ["c_to_pop.npy"]}},
             {"mel": "p.npy", "genre": "pop", "split": "train", "frames": 400, "id": "p", "references": {}},
         ]
-        (root / "manifest.json").write_text(json.dumps({"items": items}))
+        (root / "manifest.json").write_text(json.dumps({"genres": ["classical", "pop"], "items": items}))
         self.data = dataset.MelDataset(root, "train", pairs=True)
 
     def tearDown(self):

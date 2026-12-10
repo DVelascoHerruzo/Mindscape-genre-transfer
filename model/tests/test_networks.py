@@ -20,7 +20,7 @@ class NetworkTest(unittest.TestCase):
         self.assertEqual(out.recon.shape, self.x.shape)
         self.assertEqual(out.content_mu.shape, (3, 6, 16))
         self.assertEqual(out.style_mu.shape, (3, 5))
-        self.assertEqual(out.logits.shape, (3, 2))
+        self.assertEqual(out.logits.shape, (3, self.model.cfg.n_genres))
 
     def test_sampling_is_random_only_when_requested(self):
         a, b = [self.model(self.x, sample=False).recon for _ in range(2)]

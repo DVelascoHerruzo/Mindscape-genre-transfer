@@ -74,3 +74,49 @@ class ReferenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NewGenreSourceTest(unittest.TestCase):
+    """Metal comes from the course's metal MIDI page, jazz from Lakh songs both label sets call Jazz."""
+
+    def test_jazz_needs_both_label_sets_to_agree(self):
+        import json, tempfile, zipfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lakh = Path(tmp)
+            tagtraum = "# header\nTRA\tJazz\nTRB\tJazz\nTRC\tRock\n"
+            with zipfile.ZipFile(lakh / "msd_tagtraum_cd2c.cls.zip", "w") as archive:
+                archive.writestr("msd_tagtraum_cd2c.cls", tagtraum)
+            (lakh / "msd-topMAGD-genreAssignment.cls").write_text("TRA\tJazz\nTRB\tPop_Rock\nTRC\tJazz\n")
+            scores = {"TRA": {"m1": 0.6, "m2": 0.9}, "TRB": {"m3": 0.7}, "TRC": {"m4": 0.8}}
+            (lakh / "match_scores.json").write_text(json.dumps(scores))
+            self.assertEqual(prepare.jazz_tracks(lakh), [("TRA", "m2")])  # best-matching file only
+
+    def test_metal_covers_share_a_composition_key(self):
+        import tempfile
+        from pathlib import Path
+
+        from tests.helpers import midi_bytes
+
+        song = midi_bytes([(0, b"\x90\x40\x64"), (480, b"\x80\x40\x00")])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for band, name in (("sabbath", "Black Sabbath-Planet Caravan.mid"), ("pantera", "Pantera-Planet Caravan.mid")):
+                (folder / "files" / band).mkdir(parents=True)
+                (folder / "files" / band / name).write_bytes(song)
+            found = prepare.load_metal(folder)
+        self.assertEqual({key for _, key, _ in found}, {"planet caravan"})
+        self.assertEqual(len({pid for pid, _, _ in found}), 2)
+
+    def test_long_genres_are_cut_to_an_excerpt_and_pop_keeps_every_key(self):
+        self.assertIn("metal", prepare.EXCERPT_SECONDS)
+        self.assertEqual(prepare.shifts_for("pop", "train", 0), list(prepare.SHIFTS))
+        for genre in ("metal", "jazz", "classical"):
+            self.assertEqual(len(prepare.shifts_for(genre, "train", 0)), 1)
+
+    def test_every_genre_says_which_downloads_it_needs(self):
+        from vae.config import ALL_GENRES
+
+        for genre in ALL_GENRES:
+            self.assertTrue(set(prepare.NEEDS[genre]) <= set(prepare.SOURCES))

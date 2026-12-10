@@ -1,4 +1,4 @@
-# Style-transfer VAE (classical <-> pop)
+# Style-transfer VAE (classical, pop, metal, jazz)
 
 The VAE track. It takes a clip, separates *what is played* from *how it sounds*,
 and decodes it with another genre's style. `v2` (the default) is trained on pairs: a clip and the
@@ -45,12 +45,19 @@ python -m vae.vocoder --download
 ```bash
 cd model
 python -m unittest                  # tests
-python -m vae.prepare               # build the dataset (~3 min + a 135 MB download)
-python -m vae.probe                 # train the independent genre judge (~25 s)
-python -m vae.train --name v2 --pair 0.5    # ~8 min on an M5 Pro
-python -m vae.evaluate --name v2            # metrics and example WAVs in runs/v2/eval_val/
-python -m vae.transfer song.mp3 --to classical --example 0 --out styled.wav
+python -m vae.prepare               # build the dataset (~20 min + ~1.6 GB of downloads)
+python -m vae.probe                 # train the independent genre judge
+python -m vae.train --name g4_s0 --pair 0.5     # ~8 min on an M5 Pro
+python -m vae.evaluate --name g4_s0             # metrics and example WAVs in runs/g4_s0/eval_val/
+python -m vae.probe --robust                    # second, blur-robust judge (optional)
+python -m vae.judges --names g4_s0 g4_s1        # rebuild ceilings + both judges -> eval_val/judges.json
+python -m vae.transfer song.mp3 --to jazz --example 0 --checkpoint runs/g4_s0/best.pt --out styled.wav
 ```
+
+All four genres are the default. `VAE_GENRES=classical,pop` in front of any command uses the
+two-genre data, judge and runs (`v1`, `v2`) instead. Each genre set has its own data folder
+(`data/processed*`) and judge (`runs/probe*.pt`). `runs/g4_pipeline.sh` runs the whole
+four-genre pipeline; its evaluation rule was written down first in `runs/g4_plan.txt`.
 
 Every setting in `TrainConfig` is a flag, e.g. `--beta 0.05 --content-dim 16`.
 `--beta 0 --gamma 0` gives the plain autoencoder; `--pair 0` gives v1 (reconstruction only).
@@ -74,25 +81,30 @@ Tune on the validation split. Run `--split test` once, for the report. It has no
 | `vae/train.py`, `vae/transfer.py` | Training and inference |
 | `vae/vocoder.py`, `third_party/bigvgan/` | Mel -> audio: BigVGAN v2 (vendored inference code, imports adjusted) or Griffin-Lim |
 | `vae/baselines.py`, `vae/probe.py`, `vae/evaluate.py` | Evaluation |
+| `vae/judges.py` | Rebuild ceilings and the blur-robust second judge |
 
 `data/` and `runs/` are ignored by git.
 
-## Data (shared with the diffusion track)
+## Data
 
-| | classical (MusicNet MIDI) | pop (Kaggle music_midi_dataset) |
-|---|--:|--:|
-| Files -> unique pieces | 330 -> 304 | 51 -> 49 |
-| Train / val / test pieces | 212 / 46 / 46 | 35 / 7 / 7 |
-| Train minutes after augmentation | 215 | 186 |
+| | classical | pop | metal | jazz |
+|---|--:|--:|--:|--:|
+| Source | MusicNet MIDI | Kaggle music_midi_dataset | metal-midi.grahamdowney.com | Lakh MIDI, Jazz in both Tagtraum and AllMusic labels |
+| Files -> unique pieces | 330 -> 304 | 51 -> 49 | 155 -> 153 | 64 -> 63 |
+| Train / val / test pieces | 212 / 46 / 46 | 35 / 7 / 7 | 107 / 23 / 23 | 45 / 9 / 9 |
+| Train minutes after augmentation | 215 | 186 | 212 | 174 |
+
+The first three sources are the ones suggested in the course brief. The diffusion track uses
+GTZAN audio instead; the two tracks do not share data.
 
 - **All audio is synthesised from MIDI. MusicNet's real recordings are not used.**
-- Both genres use one synth and soundfont. Each piece keeps its own instruments.
+- All genres use one synth and soundfont. Each piece keeps its own instruments.
 - Simplifications: constant note velocity; sustain pedal, pitch bend and other controllers
-  are dropped; classical is a 60 s excerpt from the middle of each piece.
+  are dropped; classical is a 60 s and metal a 120 s excerpt from the middle of each piece.
 - Pieces of one composition and near-duplicates never cross splits. Only train is transposed.
 - A sampled rebuild on Linux x86-64 matched the Mac to within float16 rounding (largest
   difference 0.008 in log-mel), but not bit for bit. For identical files, share `data/processed/`.
-- The pop MIDIs are covers of copyrighted songs: don't publish them or their renders.
+- The pop, metal and jazz MIDIs are arrangements of copyrighted songs: don't publish them or their renders.
 
 ## Metrics
 
@@ -111,6 +123,29 @@ are made the same way (two line-ups per training file), so v2 has seen this *kin
 but never these validation notes.
 
 ## Results (validation, strength 1.0, VAE rows are means of two seeds)
+
+### Four genres (added 2026-12-09/10)
+
+Headline: mean over the 12 directions of harmonic_mean(probe, chroma), one real piece's style.
+The rule and the second judge's pass/fail checks are in `runs/g4_plan.txt`; the full tables are
+in `runs/g4_judges.log` and the methodology doc.
+
+| | First judge (pre-registered) | Blur-robust judge (post hoc) |
+|---|--:|--:|
+| Unchanged input | 0.180 | 0.182 |
+| EQ matching | 0.237 | 0.221 |
+| `g4` (v2 recipe, 6000 steps) | 0.349 | 0.449 |
+| `g4L` (18000 steps, exploratory) | 0.381 | 0.468 |
+| References | 0.493 | 0.495 |
+
+- With the first judge, toward classical fails (0.06-0.14 vs references 0.44-0.69). The cause is
+  the decoder's blur: rebuilding a real classical clip with no genre change drops P(classical)
+  from 0.73 to 0.18-0.32, and the references themselves, rebuilt, score only 0.08-0.11. The
+  outputs sit at that ceiling (mean over all directions: output 0.34, rebuilt references 0.33).
+- The blur-robust judge (same network and data, half of training clips blurred; it passed all five
+  checks fixed in advance, the last narrowly) scores toward classical at 0.40-0.65 vs references
+  0.51-0.73. Toward metal from jazz and pop stays weak (0.24-0.32 vs 0.40).
+- Next step: a sharper decoder (e.g. an adversarial loss). The test split is still unscored.
 
 ### v2: paired training (added 2026-12-08)
 
