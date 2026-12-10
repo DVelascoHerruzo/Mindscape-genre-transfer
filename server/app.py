@@ -74,7 +74,7 @@ def make_backend(model_id):
 
     mocks = {m.strip() for m in os.environ.get("MINDSCAPE_MOCK", "").split(",") if m.strip()}
     settings = dict(PRESETS.get(model_id) or {})
-    settings.setdefault("captions", PRESETS.get("captions", {}))
+    settings.setdefault("captions", PRESETS.get("captions") or CONFIG.get("captions", {}))
     settings.setdefault("seconds", PRESETS.get("seconds", 30))
     if model_id in mocks:
         return MockBackend(model_id, settings, CONFIG)

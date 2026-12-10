@@ -30,8 +30,8 @@
       <a href="#results" data-nav="results">Results</a>
       <a href="#about" data-nav="about">About</a>
     </nav>
-    <button class="chip server-chip" id="serverChip" type="button" aria-haspopup="dialog">
-      <span class="dot" aria-hidden="true"></span><span id="serverChipText">GPU server: off</span>
+    <button class="chip server-chip" id="serverChip" type="button" aria-haspopup="dialog" title="Where ACE-Step and MusicGen run">
+      <span class="dot" aria-hidden="true"></span><span id="serverChipText">Models: Hugging Face</span>
     </button>
   </header>
 
@@ -127,6 +127,13 @@
               </label>
             </div>
             <div class="method-opts" id="optsPrompt" hidden>
+              <div class="field"><span id="routeLabel">Run on</span>
+                <div class="segmented small route-seg" id="routeSeg" role="radiogroup" aria-labelledby="routeLabel">
+                  <button type="button" role="radio" data-route="hf" aria-checked="true">Hugging Face (free)</button>
+                  <button type="button" role="radio" data-route="server" aria-checked="false">GPU server</button>
+                </div>
+              </div>
+              <p class="fine" id="routeNote"></p>
               <label class="field"><span>Describe the style (optional)</span>
                 <input type="text" id="promptText" maxlength="200" placeholder="e.g. with brushed drums and a muted trumpet">
               </label>
@@ -218,13 +225,14 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="model-title">
           <span class="swatch s2" aria-hidden="true"></span>
           <h2>ACE-Step 1.5 + LoRA <small>fine-tuned by the team</small></h2>
-          <span class="chip chip-static">GPU server · gallery</span>
+          <span class="chip chip-static">Hugging Face · GPU server · gallery</span>
         </div>
         <p>An open latent diffusion transformer (≈2 B-parameter DiT; MIT licence) that works on 48 kHz stereo audio compressed to 64-dimensional latents at 25 Hz, with a flow objective distilled to about 8 sampling steps (turbo). Its <em>Cover</em> task re-renders a source recording from a caption; <code>audio_cover_strength</code> sets how closely it follows the source (1.0 = keep the structure; its documentation suggests 0.2 for style transfer).</p>
         <p>We fine-tune it with <b>LoRA</b>: small low-rank matrices added to the frozen weights (Hu et al., 2022), trained on genre clips so that the caption "jazz" means <em>our</em> jazz. The literature calls LoRA for audio-to-audio transfer promising but unproven, which is why we measure it.</p>
         <dl class="facts">
           <div><dt>Strength presets</dt><dd>audio_cover_strength 0.6 / 0.4 / 0.2</dd></div>
           <div><dt>Adapters</dt><dd>PEFT folders, one per genre or shared; loaded on the server</dd></div>
+          <div><dt>In the Studio</dt><dd>on Hugging Face: the public ACE-Step 1.5 Space, base turbo model (no LoRA); on the team's GPU server: with the LoRA when configured</dd></div>
           <div><dt>Data</dt><dd>the diffusion track uses GTZAN audio (<code>model/README.md</code>)</dd></div>
           <div><dt>Gallery settings</dt><dd>not stored with the files</dd></div>
         </dl>
@@ -234,12 +242,13 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="model-title">
           <span class="swatch s3" aria-hidden="true"></span>
           <h2>MusicGen <small>melody-conditioned</small></h2>
-          <span class="chip chip-static">GPU server · gallery</span>
+          <span class="chip chip-static">Hugging Face · GPU server · gallery</span>
         </div>
         <p>A single-stage autoregressive transformer that predicts EnCodec codec tokens (32 kHz) from a text description (Copet et al., 2023). MusicGen-Melody also conditions on the <b>chromagram</b> of a reference recording, so the output re-plays the upload's melody and harmony in the genre the text asks for. It does not "edit" the recording: it composes a new performance around the extracted melody.</p>
         <dl class="facts">
           <div><dt>Strength presets</dt><dd>classifier-free guidance 2.0 / 3.0 / 4.5</dd></div>
           <div><dt>Server checkpoint</dt><dd>facebook/musicgen-melody</dd></div>
+          <div><dt>On Hugging Face</dt><dd>Meta's public MusicGen Space: musicgen-stereo-melody, first 15 s, guidance fixed at 3.0</dd></div>
           <div><dt>Licence</dt><dd>code MIT, <b>weights CC BY-NC 4.0</b> (non-commercial)</dd></div>
           <div><dt>Gallery settings</dt><dd>rendered by the team; settings not stored with the files</dd></div>
         </dl>
@@ -355,7 +364,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="card">
           <h2>Ethics, data and licences</h2>
           <ul class="ticks">
-            <li><b>Privacy.</b> The VAE and the MIDI baseline run on your device; nothing is uploaded. ACE-Step and MusicGen only run on a server you connect yourself, and the site says so before each run.</li>
+            <li><b>Privacy.</b> The VAE and the MIDI baseline run on your device; nothing is uploaded. ACE-Step and MusicGen send the clip to Hugging Face's public Spaces, or to a server you connect yourself, only when you press Transform; the site says where before each run.</li>
             <li><b>Gallery audio</b> comes from the GTZAN genre collection (Tzanetakis &amp; Cook, 2002), used for non-commercial teaching and research; rights stay with the rights holders. We take clips down on request.</li>
             <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published.</li>
             <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · BigVGAN MIT (trained partly on MusicNet recordings, disclosed when used).</li>
@@ -382,15 +391,39 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
 
   <dialog class="dialog" id="serverDialog" aria-labelledby="serverTitle">
     <form method="dialog" id="serverForm">
-      <h2 id="serverTitle">Connect a GPU model server</h2>
-      <p class="dialog-sub">ACE-Step + LoRA and MusicGen need a GPU, so they cannot run on GitHub Pages. Start the team's server (for example on a free Colab GPU with <a id="colabLink" target="_blank" rel="noopener">this notebook</a>), then paste the address it prints. Uploads you transform with these models are sent to that server.</p>
-      <label class="field"><span>Server address</span><input type="url" id="serverUrl" placeholder="https://something.trycloudflare.com" autocomplete="off" spellcheck="false"></label>
-      <label class="field"><span>Access key (if the server prints one)</span><input type="password" id="serverKey" autocomplete="off"></label>
-      <div class="server-status" id="serverStatus" role="status" aria-live="polite"></div>
-      <div class="dialog-actions">
-        <button class="btn btn-ghost" type="button" id="serverDisconnect">Disconnect</button>
-        <button class="btn btn-ghost" value="close" type="submit">Close</button>
-        <button class="btn btn-primary" type="button" id="serverConnect">Connect</button>
+      <h2 id="serverTitle">Where ACE-Step and MusicGen run</h2>
+      <p class="dialog-sub">Both need a GPU, which GitHub Pages does not have. The VAE and the MIDI baseline always run in your browser.</p>
+      <div class="segmented route-seg" id="dialogRouteSeg" role="radiogroup" aria-label="Run ACE-Step and MusicGen on">
+        <button type="button" role="radio" data-route="hf" aria-checked="true">Hugging Face (free)</button>
+        <button type="button" role="radio" data-route="server" aria-checked="false">Own GPU server</button>
+      </div>
+
+      <div class="route-pane" data-pane="hf">
+        <p class="dialog-sub">The site calls each model's public Hugging Face Space: <a id="hfAceLink" target="_blank" rel="noopener">ACE-Step 1.5</a> and <a id="hfMusicgenLink" target="_blank" rel="noopener">MusicGen</a>. Your clip is sent to Hugging Face. The Spaces share free GPUs with a small daily quota per visitor (one ACE-Step run reserves up to 3 minutes of it). A free Hugging Face token gives you a bigger quota.</p>
+        <ul class="route-facts">
+          <li><b>ACE-Step</b> runs the base model: the team's LoRA only runs on its own GPU server.</li>
+          <li><b>MusicGen</b> runs the stereo melody model on the first 15 s, with fixed guidance, so Subtle / Balanced / Bold sound the same there. Meta's Space refused anonymous calls in our tests: add a token to use it.</li>
+        </ul>
+        <label class="field"><span>Hugging Face token (optional, <a id="hfTokensLink" target="_blank" rel="noopener">create a read-only one</a>)</span><input type="password" id="hfToken" placeholder="hf_…" autocomplete="off" spellcheck="false"></label>
+        <p class="fine">Kept in this browser only, and sent only to Hugging Face.</p>
+        <div class="server-status" id="hfStatus" role="status" aria-live="polite"></div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="hfForget">Remove token</button>
+          <button class="btn btn-ghost" value="close" type="submit">Close</button>
+          <button class="btn btn-primary" type="button" id="hfUse">Use Hugging Face</button>
+        </div>
+      </div>
+
+      <div class="route-pane" data-pane="server" hidden>
+        <p class="dialog-sub">Start the team's model server (for example on a free Colab GPU with <a id="colabLink" target="_blank" rel="noopener">this notebook</a>), then paste the address it prints. It runs ACE-Step with the team's LoRA when its weights are configured, MusicGen with all three strengths, and the VAE. Uploads you transform there are sent to that server.</p>
+        <label class="field"><span>Server address</span><input type="url" id="serverUrl" placeholder="https://something.trycloudflare.com" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Access key (if the server prints one)</span><input type="password" id="serverKey" autocomplete="off"></label>
+        <div class="server-status" id="serverStatus" role="status" aria-live="polite"></div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="serverDisconnect">Disconnect</button>
+          <button class="btn btn-ghost" value="close" type="submit">Close</button>
+          <button class="btn btn-primary" type="button" id="serverConnect">Connect</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -404,6 +437,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
   <script src="js/wheel.js?v=dev"></script>
   <script src="js/charts.js?v=dev"></script>
   <script src="js/server.js?v=dev"></script>
+  <script src="js/hf.js?v=dev"></script>
   <script src="js/vae/vae.js?v=dev"></script>
   <script src="js/midi/analyse.js?v=dev"></script>
   <script src="js/midi/arranger.js?v=dev"></script>

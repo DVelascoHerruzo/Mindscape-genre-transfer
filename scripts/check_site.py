@@ -134,8 +134,23 @@ def main():
                     problem(f"metrics.json summary is missing {m}")
 
         for g in genres:
-            if g not in (presets.get("captions") or {}):
-                problem(f"server/presets.yaml captions: missing {g}")
+            if g not in (cfg.get("captions") or {}):
+                problem(f"config.js captions: missing {g}")
+        hf = cfg.get("hf") or {}
+        for k in ("client", "tokens", "models"):
+            if k not in hf:
+                problem(f"config.js hf: missing {k}")
+        if not str(hf.get("client", "")).startswith("https://cdn.jsdelivr.net/npm/@gradio/client@"):
+            problem("config.js hf.client must be a pinned @gradio/client build on jsDelivr")
+        for m in cfg["methods"]:
+            if "hf" in m["runs"]:
+                spec = (hf.get("models") or {}).get(m["id"]) or {}
+                for k in ("space", "endpoint", "short", "expect_seconds", "note"):
+                    if k not in spec:
+                        problem(f"config.js hf.models.{m['id']}: missing {k}")
+        for m in (hf.get("models") or {}):
+            if m not in methods or "hf" not in methods[m]["runs"]:
+                problem(f"config.js hf.models.{m}: the method must list \"hf\" in runs")
         for m in server_models:
             if m not in presets:
                 problem(f"server/presets.yaml: no section for server model {m!r}")

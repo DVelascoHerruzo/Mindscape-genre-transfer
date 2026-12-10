@@ -15,8 +15,8 @@ Our answer to the brief: a system that moves the style of one genre onto a piece
 | Model | What it is | Where it runs |
 |---|---|---|
 | **Mindscape VAE** (ours) | A content/style variational autoencoder on log-mel spectrograms, trained from scratch (8.05 M parameters). Transfer moves the style code toward a target genre: `z_s' = (1 − s)·z_s + s·target` | **In your browser** (ONNX Runtime Web + Griffin-Lim), or on the server |
-| **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned with genre LoRA adapters, using its *Cover* task | GPU server; pre-rendered gallery |
-| **MusicGen-Melody** | An autoregressive transformer conditioned on a text prompt and the upload's chromagram | GPU server; pre-rendered gallery |
+| **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned with genre LoRA adapters, using its *Cover* task | Its public Hugging Face Space (base model, no LoRA), the GPU server (with the LoRA), or the pre-rendered gallery |
+| **MusicGen-Melody** | An autoregressive transformer conditioned on a text prompt and the upload's chromagram | Meta's public Hugging Face Space (15 s, fixed guidance), the GPU server, or the pre-rendered gallery |
 | *MIDI baseline* | Basic Pitch transcription → genre arranger with Magenta parts → soundfont (pretrained parts, not trained by us) | In your browser |
 
 All share four genres: **classical, jazz, metal and pop** (12 transfer directions), and one strength control: **Subtle / Balanced / Bold**.
@@ -29,7 +29,7 @@ All share four genres: **classical, jazz, metal and pop** (12 transfer direction
 - **Results:** notes kept (chroma) against target genre reached (CLAP zero-shot), per model and per direction, with the floor (unchanged input) and the references for scale.
 - **About:** how the project maps onto the brief, the literature in short, ethics, licences and credits.
 
-**Privacy.** The VAE and the MIDI baseline run on your device and upload nothing. ACE-Step and MusicGen need a GPU, so they run only when you connect a **model server** (`server/`, e.g. on a free Colab GPU). The site tells you before it sends a clip there. Without a server, these two models play the pre-rendered gallery.
+**Every model runs on any upload.** The VAE and the MIDI baseline run on your device and upload nothing. ACE-Step and MusicGen need a GPU: by default the site sends the clip to their public **Hugging Face Spaces** (free, with a small daily GPU quota per visitor; a free Hugging Face token raises it). The Studio's **Run on** switch moves them to the team's own **model server** instead (`server/`, e.g. on a free Colab GPU), which runs the LoRA and every strength preset. The site says where a clip goes before it sends it. Demo clips also come with the pre-rendered gallery.
 
 ## Repository layout
 
@@ -68,7 +68,7 @@ python -m http.server 8000
 
 It must be served over http: the VAE runs in a Web Worker, which browsers do not start from `file://`.
 
-To try ACE-Step and MusicGen live, start the model server (see [server/README.md](server/README.md)). The easiest way is the Colab notebook [`server/colab/Mindscape_model_server.ipynb`](server/colab/Mindscape_model_server.ipynb), which prints a link that opens the site already connected.
+ACE-Step and MusicGen run live on Hugging Face with no setup. For the team's LoRA, MusicGen's strength presets or no quota, start the model server (see [server/README.md](server/README.md)). The easiest way is the Colab notebook [`server/colab/Mindscape_model_server.ipynb`](server/colab/Mindscape_model_server.ipynb), which prints a link that opens the site already connected.
 
 ## Rebuilding the model artefacts
 

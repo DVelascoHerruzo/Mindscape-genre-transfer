@@ -21,13 +21,15 @@ If downloads stall locally (on our Windows test machine, `python -m http.server`
 | Method | Runs | How |
 |---|---|---|
 | **Mindscape VAE** | in the browser, on any upload | `js/vae/`: a Web Worker runs `models/vae/encoder.onnx` and `decoder.onnx` with ONNX Runtime Web 1.31.1 (jsDelivr, WASM). The mel spectrogram, windowing and Griffin-Lim are ported from `model/vae/` and checked against PyTorch (`scripts/parity/`). The first run downloads 32 MB; a 30 s clip takes ≈ 1 s to analyse and ≈ 5–14 s to render (24 or 64 Griffin-Lim iterations) |
-| **ACE-Step 1.5 + LoRA** | on a GPU model server you connect | `js/server.js` → `server/` (FastAPI). Without a server: the pre-rendered gallery for the demo clips |
-| **MusicGen-Melody** | on a GPU model server you connect | same as ACE-Step |
+| **ACE-Step 1.5 + LoRA** | on any upload: its public Hugging Face Space (default), or a GPU model server you connect | `js/hf.js` → the `ACE-Music/Ace-Step-v1.5` Space (Cover task, **base model, no LoRA**), or `js/server.js` → `server/` (FastAPI, with the LoRA). Demo clips also have the pre-rendered gallery |
+| **MusicGen-Melody** | on any upload: its public Hugging Face Space (default), or a GPU model server you connect | `js/hf.js` → the `facebook/MusicGen` Space (stereo-melody, first 15 s, fixed guidance), or `js/server.js` → `server/` (every strength preset) |
 | *MIDI baseline* | in the browser | `js/midi/`: Basic Pitch transcription → analysis → genre recipe (+ Magenta at Bold) → soundfont render (see below) |
 
-The **GPU server** button in the top bar connects a server. A link like `…/?server=https://xyz.trycloudflare.com#key=SECRET`, which the Colab notebook prints, connects it in one click. The key stays in the URL fragment, which the browser never sends to GitHub, and is then removed from the address bar. URL and key are kept in `localStorage`.
+The **Run on** switch under the method cards picks Hugging Face or the GPU server for ACE-Step and MusicGen (kept in `localStorage`). The **Models** button in the top bar opens the same choice with its settings: an optional Hugging Face token (a free account's quota is larger than the anonymous one; kept in `localStorage`, sent only to Hugging Face), or the server address and key. The Spaces run on ZeroGPU, a shared GPU with a small daily quota per visitor, so heavy use needs a token or the server.
 
-**Privacy wording must stay true:** the VAE and the MIDI baseline never upload anything; server methods send the clip to the connected server, and the Studio says so before every run.
+To test the Hugging Face route without spending quota, point it at local Gradio apps with the same API: in the console, `MS_CONFIG.hf.models.musicgen.space = 'http://127.0.0.1:7861/'` (a full URL instead of a Space id). A link like `…/?server=https://xyz.trycloudflare.com#key=SECRET`, which the Colab notebook prints, connects it in one click. The key stays in the URL fragment, which the browser never sends to GitHub, and is then removed from the address bar. URL and key are kept in `localStorage`.
+
+**Privacy wording must stay true:** the VAE and the MIDI baseline never upload anything; ACE-Step and MusicGen send the clip to Hugging Face or to the connected server, only on Transform, and the Studio says which before every run.
 
 ## Views
 
@@ -45,7 +47,7 @@ Layouts: phone (< 760 px, tab bar at the bottom), tablet (one column), desktop (
 
 | File | Made by | Contents |
 |---|---|---|
-| `js/config.js` | by hand | **Single source of truth** for genres (ids, labels, palettes), strength presets and methods with their parameter per preset. The server reads it too, so keep it strict JSON after `window.MS_CONFIG =` |
+| `js/config.js` | by hand | **Single source of truth** for genres (ids, labels, palettes), strength presets, methods with their parameter per preset, the genre captions and the Hugging Face Spaces (`hf`). The server reads it too, so keep it strict JSON after `window.MS_CONFIG =` |
 | `models/vae/*` | `python -m vae.export_web` in `model/` | ONNX encoder/decoder, normalisation, genre centroids and example styles, the sparse mel filterbank and a 2-D PCA of the style space |
 | `demo/manifest.json` | `scripts/build_demo.py` | sources, references and `outputs[model][target]` → MP3 paths, credits |
 | `demo/metrics.json` | `scripts/build_demo.py` | per output: chroma with the source, CLAP P(target), VAE classifier P(target), harmonic mean; summaries and judge accuracy |
@@ -89,13 +91,14 @@ The recipes for the other four genres in `genres.js` (ambient, lo-fi, electronic
 
 | Path | Role |
 |---|---|
-| `index.html` | All five views, the server dialog, script order |
+| `index.html` | All five views, the "where models run" dialog, script order |
 | `css/style.css` | Design tokens (surfaces, text, chart colours), layout, wheel, charts, reduced motion |
 | `js/config.js` | Genres, presets, methods (shared with the server) |
-| `js/app.js` | Routing, Studio state (clip × target × preset × method → takes), runs for all four methods, downloads, server dialog |
+| `js/app.js` | Routing, Studio state (clip × target × preset × method × route → takes), runs for all four methods, downloads, the Run on switch and the "where models run" dialog |
 | `js/views.js` | Compare and Results views from the manifest and metrics |
 | `js/charts.js` | SVG bars, style map, scatter and heat tables with tooltips |
 | `js/server.js` | Model-server client: connect, health, jobs, polling, deep link |
+| `js/hf.js` | Hugging Face client: loads `@gradio/client` on first use, calls the ACE-Step and MusicGen Spaces, Space status, token, quota errors |
 | `js/vae/vae.js` · `vae-worker.js` · `vae-core.js` · `dsp.js` | The in-browser VAE (main-thread client, worker, model logic, DSP) |
 | `js/player.js` | Two cross-faded `<audio>` elements; switching keeps the position |
 | `js/audio-core.js` | Shared Web Audio graph and level meter |

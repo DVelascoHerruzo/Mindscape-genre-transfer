@@ -1,4 +1,4 @@
-/* Single source of truth for genres, methods and strength presets (docs/CONSTITUTION.md §3).
+/* Single source of truth for genres, methods, strength presets, captions and the Hugging Face routes (docs/CONSTITUTION.md §3).
    Everything after "window.MS_CONFIG =" must stay strict JSON: server/app.py and
    scripts/check_site.py parse this file. No comments, single quotes or trailing commas inside. */
 window.MS_CONFIG = {
@@ -13,6 +13,36 @@ window.MS_CONFIG = {
     { "id": "metal", "label": "Metal", "palette": "metal", "accent": "#ff3b3b", "keywords": ["metal", "heavy", "distorted", "distortion", "guitar", "rock", "thrash", "shred"] },
     { "id": "pop", "label": "Pop", "palette": "pop", "accent": "#ff5fae", "keywords": ["pop", "radio", "catchy", "synth", "dance", "upbeat", "chart"] }
   ],
+  "captions": {
+    "classical": "classical music, orchestral strings and piano, concert hall, no drums",
+    "jazz": "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums",
+    "metal": "heavy metal, distorted electric guitars, fast double kick drums, aggressive",
+    "pop": "modern pop, catchy, punchy drums, bright synths and bass, polished production"
+  },
+  "hf": {
+    "client": "https://cdn.jsdelivr.net/npm/@gradio/client@2.9.0/dist/browser.js",
+    "tokens": "https://huggingface.co/settings/tokens",
+    "models": {
+      "ace-step-lora": {
+        "space": "ACE-Music/Ace-Step-v1.5",
+        "endpoint": "/generation_wrapper",
+        "dit": "acestep-v15-turbo",
+        "steps": 8,
+        "instruction": "Generate audio semantic tokens based on the given conditions:",
+        "short": "ACE-Step base",
+        "expect_seconds": 90,
+        "note": "the base ACE-Step 1.5 turbo model, without the team's LoRA"
+      },
+      "musicgen": {
+        "space": "facebook/MusicGen",
+        "endpoint": "/predict_batched",
+        "seconds": 15,
+        "short": "MusicGen",
+        "expect_seconds": 60,
+        "note": "musicgen-stereo-melody on the first 15 s, guidance fixed at 3.0 (the strength setting has no effect there)"
+      }
+    }
+  },
   "presets": [
     { "id": "subtle", "label": "Subtle", "strength": 0.4 },
     { "id": "balanced", "label": "Balanced", "strength": 0.7 },
@@ -34,7 +64,7 @@ window.MS_CONFIG = {
       "short": "ACE-Step",
       "kind": "model",
       "tagline": "Latent diffusion transformer, fine-tuned with genre LoRAs",
-      "runs": ["server", "gallery"],
+      "runs": ["hf", "server", "gallery"],
       "params": { "subtle": { "audio_cover_strength": 0.6 }, "balanced": { "audio_cover_strength": 0.4 }, "bold": { "audio_cover_strength": 0.2 } }
     },
     {
@@ -43,7 +73,7 @@ window.MS_CONFIG = {
       "short": "MusicGen",
       "kind": "model",
       "tagline": "Autoregressive transformer with melody conditioning",
-      "runs": ["server", "gallery"],
+      "runs": ["hf", "server", "gallery"],
       "params": { "subtle": { "guidance_scale": 2.0 }, "balanced": { "guidance_scale": 3.0 }, "bold": { "guidance_scale": 4.5 } }
     },
     {

@@ -1,4 +1,4 @@
-/* Mindscape site: routing, the Studio (clip × target × strength × method → takes) and the server dialog.
+/* Mindscape site: routing, the Studio (clip × target × strength × method → takes) and the "where models run" dialog.
    Vocabulary and rules: docs/CONSTITUTION.md. Data: js/config.js, demo/manifest.json, demo/metrics.json. */
 (function () {
   'use strict';
@@ -16,6 +16,7 @@
   const method = (id) => CFG.methods.find((m) => m.id === id);
   const preset = (id) => CFG.presets.find((p) => p.id === id);
   const isServerMethod = (id) => method(id).runs.includes('server') && !method(id).runs.includes('browser');
+  const ROUTE_STORE = 'mindscape.route';
 
   const state = {
     view: 'studio',
@@ -32,7 +33,10 @@
     metrics: null,
     vaeMeta: null,
     moved: null,         // { point, moved, target } from the last VAE render
+    route: 'hf',         // where ACE-Step and MusicGen run: hf (public Hugging Face Spaces) | server (our GPU server)
   };
+  try { state.route = localStorage.getItem(ROUTE_STORE) || (window.MSServer.url ? 'server' : 'hf'); } catch (e) { /* private mode */ }
+  if (!['hf', 'server'].includes(state.route)) state.route = 'hf';
   let clipCounter = 0;
 
   /* ---------------- helpers ---------------- */
@@ -110,6 +114,11 @@
       const ok = id === 'vae' ? window.MSVae.supported() : (window.GTPipeline ? window.GTPipeline.supported() : { ok: false, reason: 'Not loaded.' });
       return ok.ok ? { cls: 'ok', text: 'In your browser' } : { cls: 'off', text: 'Unavailable here', reason: ok.reason };
     }
+    if (state.route === 'hf' && m.runs.includes('hf')) {
+      const rt = window.MSHf.runtime[id];
+      if (rt && rt.stage !== 'RUNNING' && rt.stage !== 'UNKNOWN') return { cls: 'warn', text: 'Space ' + rt.stage.toLowerCase(), reason: window.MSHf.spec(id).space + ' is ' + rt.stage.toLowerCase() + ' on Hugging Face.' };
+      return { cls: 'ok', text: 'Hugging Face', reason: 'Runs on the public ' + window.MSHf.spec(id).space + ' Space: ' + window.MSHf.spec(id).note + '.' };
+    }
     const S = window.MSServer;
     if (S.status === 'online') {
       const h = S.health.models && S.health.models[id];
@@ -117,6 +126,29 @@
       return { cls: 'warn', text: h ? 'Server: not ready' : 'Not on this server', reason: h && h.reason };
     }
     return { cls: 'off', text: 'Needs GPU server' };
+  }
+
+  function setRoute(route) {
+    if (!['hf', 'server'].includes(route) || route === state.route) return;
+    state.route = route;
+    try { localStorage.setItem(ROUTE_STORE, route); } catch (e) { /* private mode */ }
+    if (route === 'hf') window.MSHf.check();
+    syncSelection();
+    renderRemote();
+  }
+
+  function renderRoute() {
+    $$('.route-seg [data-route]').forEach((b) => {
+      const on = b.dataset.route === state.route;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    const m = state.method;
+    if (!isServerMethod(m)) return;
+    const note = state.route === 'hf'
+      ? `On the public ${window.MSHf.spec(m).space} Space: ${window.MSHf.spec(m).note}.`
+      : (window.MSServer.status === 'online' ? `On ${window.MSServer.host}, with every setting from the team's presets.` : 'Connect the team\'s GPU server first (button at the top).');
+    $('#routeNote').textContent = note;
   }
 
   function buildMethods() {
@@ -159,6 +191,8 @@
     });
     $('#optsVae').hidden = state.method !== 'vae';
     $('#optsPrompt').hidden = !isServerMethod(state.method);
+    renderRoute();
+    if (isServerMethod(state.method) && state.route === 'hf' && !window.MSHf.runtime[state.method]) window.MSHf.check();
   }
 
   /* ---------------- clips ---------------- */
@@ -331,7 +365,10 @@
 
   /* ---------------- selection → current take ---------------- */
   function takeKey(m, t, p, variant) { return `${m}|${t}|${p}|${variant || ''}`; }
-  function variantFor(m) { return m === 'vae' ? $('#vaeStyle').value + ':' + $('#vaeQuality').value : ''; }
+  function variantFor(m) {
+    if (m === 'vae') return $('#vaeStyle').value + ':' + $('#vaeQuality').value;
+    return isServerMethod(m) ? state.route : '';
+  }
 
   function findTake() {
     const live = state.takes.find((t) => t.kind === 'live' && t.key === takeKey(state.method, state.target, state.preset, variantFor(state.method)));
@@ -433,7 +470,8 @@
 
   /* ---------------- takes ---------------- */
   function takeLabel(t) {
-    return `${genre(t.target).label} · ${method(t.method).short}${t.preset ? ' · ' + preset(t.preset).label : ''}`;
+    const short = t.variant === 'hf' ? window.MSHf.spec(t.method).short : method(t.method).short;
+    return `${genre(t.target).label} · ${short}${t.preset ? ' · ' + preset(t.preset).label : ''}`;
   }
 
   function renderTakes() {
@@ -491,9 +529,13 @@
         : 'Runs on this device · downloads the transcription model and instrument samples · nothing is uploaded';
       return { label: what, where: note };
     }
+    if (state.route === 'hf') {
+      const sp = window.MSHf.spec(m);
+      return { label: what, where: `Sends the clip to Hugging Face (${sp.space}) · usually 1–3 min · uses ${window.MSHf.hasToken ? 'your' : 'the free'} GPU quota` };
+    }
     if (s.cls === 'ok') return { label: what, where: `Sends the clip to ${window.MSServer.host} to run on its GPU` };
     const gallery = state.takes.some((t) => t.kind === 'gallery' && t.method === m);
-    return { label: 'Connect a GPU server', connect: true, where: gallery ? 'Pre-rendered takes for this demo clip are in the list below.' : `${method(m).label} needs a GPU server.` };
+    return { label: 'Connect a GPU server', connect: true, where: gallery ? 'Pre-rendered takes for this demo clip are in the list below, or switch Run on to Hugging Face.' : `Connect a GPU server, or switch Run on to Hugging Face.` };
   }
 
   function renderRun() {
@@ -504,7 +546,7 @@
     btn.dataset.connect = plan.connect ? '1' : '';
     const mini = $('#runWhere').dataset.mini;
     $('#runWhere').textContent = mini || plan.where || '';
-    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen only run on a GPU server you connect, which receives the clip.';
+    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen send the clip to Hugging Face, or to the GPU server you connect, only when you press Transform.';
   }
 
   function setBusy(label, fraction) {
@@ -548,6 +590,14 @@
         const out = await c.midiJob.render(target, p, (s, f) => stage(s, f));
         blob = await (await fetch(out.url)).blob();
         where = 'in your browser';
+      } else if (variant === 'hf') {
+        const prompt = $('#promptText').value.trim();
+        const seconds = window.MSHf.spec(m).seconds; // MusicGen's Space only uses the first 15 s: send no more
+        const wav = window.GTExport.toWav(seconds ? bufferSlice(c.buffer, seconds) : c.buffer);
+        const out = await window.MSHf.transform(wav, slug(c.name) + '.wav', { model: m, target, preset: p, prompt }, (s, f) => stage(s, f));
+        blob = out.blob;
+        ext = out.ext;
+        where = 'on Hugging Face';
       } else {
         const prompt = $('#promptText').value.trim();
         const out = await window.MSServer.transform(c.file, c.file.name, { model: m, target, preset: p, prompt }, (s, f) => stage(s, f));
@@ -576,24 +626,55 @@
     }
   }
 
-  /* ---------------- server dialog ---------------- */
-  function openServerDialog() {
+  /* ---------------- "where models run" dialog ---------------- */
+  let dialogPane = null;
+  function openServerDialog(pane) {
     const d = $('#serverDialog');
     $('#serverUrl').value = window.MSServer.url;
     $('#serverKey').value = window.MSServer.key;
-    renderServerStatus();
+    $('#hfToken').value = '';
+    $('#hfToken').placeholder = window.MSHf.hasToken ? 'Token saved (type a new one to replace it)' : 'hf_…';
+    dialogPane = pane || state.route;
+    if (dialogPane === 'hf') window.MSHf.check();
+    renderRemote();
     d.showModal();
+  }
+
+  function renderRemote() {
+    const pane = dialogPane || state.route;
+    $$('#dialogRouteSeg [data-route]').forEach((b) => {
+      const on = b.dataset.route === pane;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    $$('#serverDialog .route-pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
+    const H = window.MSHf;
+    $('#hfForget').disabled = !H.hasToken;
+    const box = $('#hfStatus');
+    box.innerHTML = `<p>${state.route === 'hf' ? '<b>In use.</b> ' : ''}${H.hasToken ? 'Your Hugging Face token is saved: your own GPU quota is used.' : 'No token: anonymous free quota.'}</p><ul>`
+      + Object.keys(CFG.hf.models).map((id) => {
+        const rt = H.runtime[id];
+        const stage = rt ? rt.stage : 'checking';
+        const cls = stage === 'RUNNING' ? 'ok' : stage === 'checking' || stage === 'UNKNOWN' ? '' : 'warn';
+        return `<li><span class="status ${cls}">${stage.toLowerCase()}</span> ${method(id).short} · ${H.spec(id).space}</li>`;
+      }).join('') + '</ul>';
+    renderServerStatus();
   }
 
   function renderServerStatus() {
     const S = window.MSServer;
     const chip = $('#serverChip');
-    chip.dataset.status = S.status;
     const ready = S.health && S.health.models ? Object.values(S.health.models).filter((m) => m.ready).length : 0;
-    $('#serverChipText').textContent = {
-      off: 'GPU server: off', checking: 'GPU server: checking…', error: 'GPU server: unreachable',
-      online: `GPU server: ${ready} model${ready === 1 ? '' : 's'} ready`,
-    }[S.status];
+    if (state.route === 'hf') {
+      chip.dataset.status = 'online';
+      $('#serverChipText').textContent = 'Models: Hugging Face';
+    } else {
+      chip.dataset.status = S.status;
+      $('#serverChipText').textContent = {
+        off: 'Models: GPU server off', checking: 'GPU server: checking…', error: 'GPU server: unreachable',
+        online: `GPU server: ${ready} model${ready === 1 ? '' : 's'} ready`,
+      }[S.status];
+    }
     const box = $('#serverStatus');
     if (S.status === 'online') {
       box.innerHTML = '<p><b>Connected</b> to ' + S.host + '</p><ul>' + Object.entries(S.health.models).map(([id, h]) =>
@@ -607,6 +688,19 @@
     }
     renderMethods();
     renderRun();
+  }
+
+  function bindRouteSeg(seg, onPick) {
+    $$('[data-route]', seg).forEach((b) => {
+      b.addEventListener('click', () => onPick(b.dataset.route));
+      b.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
+        const next = b.dataset.route === 'hf' ? 'server' : 'hf';
+        onPick(next);
+        $(`[data-route="${next}"]`, seg).focus();
+      });
+    });
   }
 
   /* ---------------- events ---------------- */
@@ -627,12 +721,31 @@
     seek.addEventListener('change', () => { seeking = false; });
     $('#vaeStyle').addEventListener('change', syncSelection);
     $('#vaeQuality').addEventListener('change', syncSelection);
-    $('#serverChip').addEventListener('click', openServerDialog);
+    $('#serverChip').addEventListener('click', () => openServerDialog());
     $('#serverConnect').addEventListener('click', async () => {
-      await window.MSServer.connect($('#serverUrl').value, $('#serverKey').value);
+      const h = await window.MSServer.connect($('#serverUrl').value, $('#serverKey').value);
+      if (h && !h.error) setRoute('server');
     });
-    $('#serverDisconnect').addEventListener('click', () => window.MSServer.disconnect());
+    $('#serverDisconnect').addEventListener('click', () => { window.MSServer.disconnect(); setRoute('hf'); });
     window.MSServer.onChange(renderServerStatus);
+    bindRouteSeg($('#routeSeg'), (r) => {
+      setRoute(r);
+      if (r === 'server' && window.MSServer.status !== 'online') openServerDialog('server');
+    });
+    bindRouteSeg($('#dialogRouteSeg'), (r) => { dialogPane = r; if (r === 'hf') window.MSHf.check(); renderRemote(); });
+    $('#hfUse').addEventListener('click', () => {
+      const t = $('#hfToken').value.trim();
+      if (t) window.MSHf.setToken(t);
+      setRoute('hf');
+      $('#serverDialog').close();
+      toast(`ACE-Step and MusicGen now run on Hugging Face${window.MSHf.hasToken ? ' with your token' : ''}.`);
+    });
+    $('#hfForget').addEventListener('click', () => { window.MSHf.setToken(''); $('#hfToken').value = ''; $('#hfToken').placeholder = 'hf_…'; });
+    $('#serverDialog').addEventListener('close', () => { dialogPane = null; });
+    window.MSHf.onChange(() => { renderRemote(); });
+    $('#hfAceLink').href = window.MSHf.spaceUrl('ace-step-lora');
+    $('#hfMusicgenLink').href = window.MSHf.spaceUrl('musicgen');
+    $('#hfTokensLink').href = CFG.hf.tokens;
     $('#colabLink').href = CFG.colab;
     $$('[data-repo]').forEach((a) => { a.href = repoUrl(a.dataset.repo); a.target = '_blank'; a.rel = 'noopener'; });
 
@@ -689,11 +802,11 @@
       manifest: state.manifest, metrics: state.metrics, cfg: CFG, player,
       owner: () => state.owner, onOwn: (o) => { state.owner = o; },
     });
-    renderServerStatus();
+    renderRemote();
     if (window.MSServer.url) window.MSServer.check();
     poll();
     requestAnimationFrame(meter);
-    window.MSDebug = { state, player };
+    window.MSDebug = { state, player, setRoute };
   }
 
   init();

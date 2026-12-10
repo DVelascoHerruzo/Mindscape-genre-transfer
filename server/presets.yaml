@@ -4,13 +4,9 @@
 
 seconds: 30            # audio sent to each model (uploads are cut to config.js limits.max_seconds)
 
-# Text that describes each target genre. ACE-Step uses it as the Cover caption and MusicGen as its
-# text prompt; a user's prompt is appended. Tune them in the evaluation, then record what you used.
-captions:
-  classical: "classical music, orchestral strings and piano, concert hall, no drums"
-  jazz: "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums"
-  metal: "heavy metal, distorted electric guitars, fast double kick drums, aggressive"
-  pop: "modern pop, catchy, punchy drums, bright synths and bass, polished production"
+# The text that describes each target genre (ACE-Step's Cover caption, MusicGen's text prompt) lives in
+# site/js/config.js "captions", because the site sends the same captions to the Hugging Face Spaces.
+# To try other captions on the server only, add a "captions:" map here (or in MINDSCAPE_PRESETS).
 
 vae:
   checkpoint: model/runs/demo/best.pt   # relative to the repository root (or MINDSCAPE_VAE_CKPT)

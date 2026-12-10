@@ -60,8 +60,13 @@ MINDSCAPE_MOCK=musicgen,ace-step-lora python -m uvicorn server.app:app --port 80
 | `musicgen` | `backends/musicgen.py`, transformers `MusicgenMelodyForConditionalGeneration` | GPU recommended; weights CC BY-NC 4.0 | `guidance_scale` 2.0 / 3.0 / 4.5 |
 | `ace-step-lora` | `backends/acestep.py`, ACE-Step 1.5 *Cover* task | CUDA GPU, an ACE-Step 1.5 checkout, PEFT LoRA folders | `audio_cover_strength` 0.6 / 0.4 / 0.2 |
 
-ACE-Step and MusicGen get a caption for the target genre from `presets.yaml` → `captions`; a
-prompt typed on the site is appended to it.
+ACE-Step and MusicGen get a caption for the target genre from `site/js/config.js` → `captions`
+(the same captions the site sends to the Hugging Face Spaces); a `captions:` map in `presets.yaml`
+overrides them on the server only. A prompt typed on the site is appended to it.
+
+The site can also run ACE-Step and MusicGen without this server, on their public Hugging Face
+Spaces (docs/CONSTITUTION.md §4.3). Use this server when you need what the Spaces can't do: the
+team's LoRA, MusicGen's strength presets, longer MusicGen output, or no daily quota.
 
 > **Not yet tested on a GPU.** The ACE-Step and MusicGen backends follow the libraries'
 > documented APIs (ACE-Step 1.5 `docs/en/INFERENCE.md`; transformers MusicGen-Melody). Locally,

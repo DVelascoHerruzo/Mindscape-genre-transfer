@@ -39,8 +39,8 @@ That makes 12 directions (source → target, source ≠ target). The VAE checkpo
 | id | Label | What it is | Runs where | Licence |
 |---|---|---|---|---|
 | `vae` | Mindscape VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **In the browser** (ONNX), server, gallery | our code; BigVGAN MIT |
-| `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | GPU server, gallery | MIT |
-| `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | GPU server, gallery | code MIT, **weights CC BY-NC 4.0** |
+| `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | Hugging Face Space (base model, no LoRA), GPU server, gallery | MIT |
+| `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | Hugging Face Space (stereo-melody, 15 s, fixed guidance), GPU server, gallery | code MIT, **weights CC BY-NC 4.0** |
 | `midi` | MIDI baseline | Basic Pitch transcription → re-arrangement (+ Magenta at Bold) → soundfont render. **Pretrained parts only, not trained by us** | In the browser | Apache-2.0 parts, soundfont CC BY 3.0 |
 
 Always call them "the three models" plus "the MIDI baseline". Never present the baseline as one of our trained models.
@@ -63,8 +63,8 @@ There is one control with three presets. Each method maps it to its own paramete
 
 | What | File | Read by |
 |---|---|---|
-| Genres, methods, presets, strength mapping, limits, links | `site/js/config.js` (strict JSON after `window.MS_CONFIG =`) | site; `server/` (parses the same file); `scripts/check_site.py` |
-| Server-only settings: prompts/captions, model ids, LoRA paths and scales, devices | `server/presets.yaml` | server |
+| Genres, methods, presets, strength mapping, limits, links, **genre captions**, the **Hugging Face Spaces** (`hf`) | `site/js/config.js` (strict JSON after `window.MS_CONFIG =`) | site; `server/` (parses the same file); `scripts/check_site.py` |
+| Server-only settings: model ids, LoRA paths and scales, devices (and an optional `captions:` override) | `server/presets.yaml` | server |
 | Demo gallery | `site/demo/manifest.json` (built by `scripts/build_demo.py`) | site |
 | Demo metrics | `site/demo/metrics.json` (built by `scripts/build_demo.py`) | site |
 | VAE results (validation/test, sweeps) | `model/README.md` | site (copied by hand; cite the section) |
@@ -101,7 +101,20 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
 - Limits: 30 s of audio (longer uploads are cut) and 20 MB per upload.
 - Files are deleted when a job's result has been fetched, or after 15 minutes.
 
-### 4.3 Gallery manifest (`site/demo/manifest.json`, version 2)
+### 4.3 Hugging Face route (`site/js/hf.js`)
+
+ACE-Step and MusicGen can also run with no server of ours: the page loads the official Gradio JS client (`hf.client` in `config.js`, pinned) and calls the models' public Spaces. The Studio's **Run on** switch (and the **Models** button at the top) chooses between `hf` and `server`. The choice is kept in `localStorage` (`mindscape.route`). `hf` is the default unless a server was connected before.
+
+| Method | Space and endpoint | What the site sends | Differences from the server |
+|---|---|---|---|
+| `ace-step-lora` | `ACE-Music/Ace-Step-v1.5`, `/generation_wrapper` | Cover mode, `acestep-v15-turbo`, 8 steps, caption, `audio_cover_strength` from the preset, the clip as WAV (≤ 30 s), batch 1, thinking off | **base model, no LoRA** (take name "ACE-Step base") |
+| `musicgen` | `facebook/MusicGen`, `/predict_batched` | caption + the first 15 s as WAV (the melody) | `musicgen-stereo-melody`, 15 s, guidance fixed at 3.0, so the strength preset has no effect |
+
+- The ACE-Step endpoint has ~50 inputs, some unlabeled. `hf.js` finds the ones it sets by name, label or default value, never by position, and refuses to run if any is missing (the Space changed). If the Space answers that the chosen DiT model is not initialised, it retries once with the Space's other model (`acestep-v15-xl-turbo`).
+- Both Spaces run on ZeroGPU: a shared GPU with a daily quota per visitor (anonymous ≈ 2–3 min; a free account more; one ACE-Step run reserves up to 3 min). An optional Hugging Face token (kept in `localStorage`, sent only to Hugging Face by the Gradio client) uses the visitor's own quota. Quota errors are shown with what to do next. In our tests (2026-12-10) the MusicGen Space refused anonymous calls from other sites, so MusicGen there effectively needs a token.
+- Takes from the two routes are kept apart (`variant` = `hf` or `server` in the take key).
+
+### 4.4 Gallery manifest (`site/demo/manifest.json`, version 2)
 
 ```json
 { "version": 2, "credit": "…", "settings": {"<method>": {…}},
@@ -111,7 +124,7 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
                 "outputs": {"<method>": {"<target>": "demo/audio/<source>/<method>_<target>.mp3"}} }] }
 ```
 
-### 4.4 Metrics (`site/demo/metrics.json`, version 1)
+### 4.5 Metrics (`site/demo/metrics.json`, version 1)
 
 `rows[]` = `{source, target, model, chroma, clap_target, vae_cls_target, hm, clap{…}}`, where `model ∈ {source, reference, vae, ace-step-lora, musicgen}`. `summary` holds the means per model. `judges` describes each metric and its accuracy on the 8 real clips.
 
@@ -121,7 +134,7 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
 ## 5. Honesty rules
 
 1. **AI use is disclosed in the project documentation, not on the site** (user decision, 2026-12-10). The site does not label individual outputs; say plainly which model made a take (take names, Compare columns). Downloads are named `…_mindscape-<method>-<target>.wav`.
-2. **Privacy wording must be exact.** The VAE and the MIDI baseline run on the device, and uploads never leave it. Server methods send the upload to the server the user connected. The site must say which applies before a run.
+2. **Privacy wording must be exact.** The VAE and the MIDI baseline run on the device, and uploads never leave it. ACE-Step and MusicGen send the upload to Hugging Face (public Spaces run by ACE-Music and Meta) or to the server the user connected, only when Transform is pressed. The site must say which applies before a run.
 3. **Show caveats next to results:**
    - one clip per direction in the gallery;
    - the VAE was trained on MIDI-synthesised audio;
@@ -138,7 +151,8 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
 ## 6. Site rules
 
 - **Static and build-free:** plain HTML/CSS/JS, classic scripts plus Web Workers. It is served from `/Mindscape-genre-transfer/` on Pages, so **every URL is relative**.
-- Libraries load from pinned CDN versions: onnxruntime-web, Basic Pitch, Magenta.js, lamejs, @tonejs/midi and Google Fonts. Use no unpinned `@latest`.
+- Libraries load from pinned CDN versions: onnxruntime-web, Basic Pitch, Magenta.js, lamejs, @tonejs/midi, @gradio/client (loaded only when a Hugging Face run starts) and Google Fonts. Use no unpinned `@latest`.
+- Every local stylesheet and script in `index.html` ends in `?v=dev`; the deploy stamps it with the commit (§7).
 - Breakpoints: phone < 760 px; desktop ≥ 1100 px for the three-column Studio. `css/style.css` and `js/app.js` (`DESKTOP_MQ`) must match.
 - Accessibility:
   - every control has a label;
