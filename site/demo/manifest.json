@@ -1,14 +1,122 @@
 {
-  "version": 1,
-  "about": "Tracks shown on the Mindscape demo site. Add real model outputs here (format: site/README.md). The synth track is generated in the browser and needs no files.",
-  "tracks": [
-    {
-      "id": "mountain-king",
-      "type": "synth",
-      "title": "In the Hall of the Mountain King",
-      "artist": "E. Grieg · browser preview",
-      "length": "16 s loop",
-      "license": "Public-domain composition (Grieg, Peer Gynt, 1875), synthesised live in your browser. Not a model output."
+ "version": 2,
+ "about": "Demo gallery for the Mindscape site. Built by scripts/build_demo.py; schema in docs/CONSTITUTION.md.",
+ "credit": "Source and reference clips: GTZAN genre collection (G. Tzanetakis and P. Cook, 2002), used for non-commercial research and teaching; rights remain with the original rights holders.",
+ "settings": {
+  "vae": {
+   "strength": 1.0,
+   "style": "one real training piece (the most typical of the genre)",
+   "vocoder": "Griffin-Lim"
+  },
+  "ace-step-lora": {
+   "note": "Rendered by the team (ACE-Step 1.5 + LoRA); settings not stored with the files."
+  },
+  "musicgen": {
+   "note": "Rendered by the team (MusicGen, 32 kHz); settings not stored with the files."
+  }
+ },
+ "references": {
+  "classical": "demo/audio/references/classical.mp3",
+  "jazz": "demo/audio/references/jazz.mp3",
+  "metal": "demo/audio/references/metal.mp3",
+  "pop": "demo/audio/references/pop.mp3"
+ },
+ "sources": [
+  {
+   "id": "classical",
+   "genre": "classical",
+   "title": "Classical excerpt",
+   "seconds": 29.0,
+   "audio": "demo/audio/classical/source.mp3",
+   "outputs": {
+    "vae": {
+     "jazz": "demo/audio/classical/vae_jazz.mp3",
+     "metal": "demo/audio/classical/vae_metal.mp3",
+     "pop": "demo/audio/classical/vae_pop.mp3"
+    },
+    "ace-step-lora": {
+     "jazz": "demo/audio/classical/ace-step-lora_jazz.mp3",
+     "metal": "demo/audio/classical/ace-step-lora_metal.mp3",
+     "pop": "demo/audio/classical/ace-step-lora_pop.mp3"
+    },
+    "musicgen": {
+     "jazz": "demo/audio/classical/musicgen_jazz.mp3",
+     "metal": "demo/audio/classical/musicgen_metal.mp3",
+     "pop": "demo/audio/classical/musicgen_pop.mp3"
     }
-  ]
+   }
+  },
+  {
+   "id": "jazz",
+   "genre": "jazz",
+   "title": "Jazz excerpt",
+   "seconds": 29.0,
+   "audio": "demo/audio/jazz/source.mp3",
+   "outputs": {
+    "vae": {
+     "classical": "demo/audio/jazz/vae_classical.mp3",
+     "metal": "demo/audio/jazz/vae_metal.mp3",
+     "pop": "demo/audio/jazz/vae_pop.mp3"
+    },
+    "ace-step-lora": {
+     "classical": "demo/audio/jazz/ace-step-lora_classical.mp3",
+     "metal": "demo/audio/jazz/ace-step-lora_metal.mp3",
+     "pop": "demo/audio/jazz/ace-step-lora_pop.mp3"
+    },
+    "musicgen": {
+     "classical": "demo/audio/jazz/musicgen_classical.mp3",
+     "metal": "demo/audio/jazz/musicgen_metal.mp3",
+     "pop": "demo/audio/jazz/musicgen_pop.mp3"
+    }
+   }
+  },
+  {
+   "id": "metal",
+   "genre": "metal",
+   "title": "Metal excerpt",
+   "seconds": 29.0,
+   "audio": "demo/audio/metal/source.mp3",
+   "outputs": {
+    "vae": {
+     "classical": "demo/audio/metal/vae_classical.mp3",
+     "jazz": "demo/audio/metal/vae_jazz.mp3",
+     "pop": "demo/audio/metal/vae_pop.mp3"
+    },
+    "ace-step-lora": {
+     "classical": "demo/audio/metal/ace-step-lora_classical.mp3",
+     "jazz": "demo/audio/metal/ace-step-lora_jazz.mp3",
+     "pop": "demo/audio/metal/ace-step-lora_pop.mp3"
+    },
+    "musicgen": {
+     "classical": "demo/audio/metal/musicgen_classical.mp3",
+     "jazz": "demo/audio/metal/musicgen_jazz.mp3",
+     "pop": "demo/audio/metal/musicgen_pop.mp3"
+    }
+   }
+  },
+  {
+   "id": "pop",
+   "genre": "pop",
+   "title": "Pop excerpt",
+   "seconds": 29.0,
+   "audio": "demo/audio/pop/source.mp3",
+   "outputs": {
+    "vae": {
+     "classical": "demo/audio/pop/vae_classical.mp3",
+     "jazz": "demo/audio/pop/vae_jazz.mp3",
+     "metal": "demo/audio/pop/vae_metal.mp3"
+    },
+    "ace-step-lora": {
+     "classical": "demo/audio/pop/ace-step-lora_classical.mp3",
+     "jazz": "demo/audio/pop/ace-step-lora_jazz.mp3",
+     "metal": "demo/audio/pop/ace-step-lora_metal.mp3"
+    },
+    "musicgen": {
+     "classical": "demo/audio/pop/musicgen_classical.mp3",
+     "jazz": "demo/audio/pop/musicgen_jazz.mp3",
+     "metal": "demo/audio/pop/musicgen_metal.mp3"
+    }
+   }
+  }
+ ]
 }

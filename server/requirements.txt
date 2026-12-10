@@ -1,0 +1,13 @@
+# Mindscape model server (server/app.py). On Colab with ACE-Step, install these into ACE-Step's
+# environment (see colab/Mindscape_model_server.ipynb). torch/torchaudio: use the build for your GPU.
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+pyyaml>=6
+numpy
+scipy
+torch
+torchaudio
+transformers>=4.45      # MusicGen-Melody
+imageio-ffmpeg          # only if ffmpeg is not installed
+huggingface_hub         # BigVGAN download for the VAE (optional)

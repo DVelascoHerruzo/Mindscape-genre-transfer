@@ -1,179 +1,120 @@
-/* Player: routes either the synth preview or real audio files (from the
-   manifest or an upload) through the shared graph. File outputs crossfade
-   between two <audio> elements and keep the playback position, so switching
-   genre / strength / model / A-B feels instant. */
+/* A/B player: two <audio> elements cross-faded through the shared graph. Switching source keeps
+   the playback position, so original ↔ styled ↔ another model compares the same moment.
+
+     MSPlayer.setSource(url, {label})   switch (keeps position, 120 ms crossfade)
+     MSPlayer.play() / pause() / toggle() / seek(seconds)
+     MSPlayer.on('state'|'time', fn)                                                   */
 (function () {
   'use strict';
 
-  const state = { style: 'classical', strength: 0.55, preset: 'balanced', ab: 'styled', model: 'synth' };
+  const FADE = 0.12;
   const els = [new Audio(), new Audio()];
-  els.forEach((el) => {
-    el.preload = 'auto';
-    el.loop = true;
-  });
-  let track = null, playing = false, active = 0, currentSrc = null, gains = null;
+  els.forEach((el) => { el.preload = 'auto'; el.loop = true; el.crossOrigin = 'anonymous'; });
+  let gains = null, active = 0, current = null, playing = false, label = '';
+  const handlers = { state: new Set(), time: new Set() };
 
-  function ensureGraph() {
+  function emit(kind) {
+    const s = { playing, src: current, label, time: els[active].currentTime || 0, duration: els[active].duration || 0 };
+    handlers[kind].forEach((fn) => fn(s));
+  }
+
+  function graph() {
     if (gains) return;
-    const ctx = window.GTAudio.ensure();
-    gains = els.map((el) => {
-      const src = ctx.createMediaElementSource(el);
+    const ctx = window.MSAudio.ensure();
+    gains = els.map((el, i) => {
       const g = ctx.createGain();
-      g.gain.value = 0;
-      src.connect(g);
-      g.connect(window.GTAudio.input);
+      g.gain.value = i === active ? 1 : 0;
+      ctx.createMediaElementSource(el).connect(g);
+      g.connect(window.MSAudio.input);
       return g;
     });
   }
 
-  function sourceFor() {
-    if (!track || track.type === 'synth') return { src: null };
-    if (state.ab === 'original') {
-      return track.original ? { src: track.original } : { src: null, reason: 'This track has no original audio file.' };
-    }
-    const byModel = track.outputs && track.outputs[state.model];
-    const byGenre = byModel && byModel[state.style];
-    const src = byGenre && (byGenre[state.preset] || byGenre.balanced || byGenre.bold || byGenre.subtle);
-    if (src) return { src };
-    return {
-      src: null,
-      reason: track.upload
-        ? 'Styled versions of uploads need the local model server (live mode).'
-        : 'No ' + state.style + ' output from this model yet.',
-    };
-  }
-
-  function waitForMetadata(el) {
+  /* Resolves true once the element knows its duration, false on an error; never hangs (15 s cap). */
+  function loaded(el) {
     return new Promise((resolve) => {
-      if (el.readyState >= 1) return resolve();
-      const done = () => {
-        el.removeEventListener('loadedmetadata', done);
-        el.removeEventListener('error', done);
-        resolve();
+      if (el.readyState >= 1) return resolve(true);
+      let timer = 0;
+      const done = (ok) => () => {
+        clearTimeout(timer);
+        el.removeEventListener('loadedmetadata', yes);
+        el.removeEventListener('error', no);
+        resolve(ok);
       };
-      el.addEventListener('loadedmetadata', done);
-      el.addEventListener('error', done);
+      const yes = done(true), no = done(false);
+      el.addEventListener('loadedmetadata', yes);
+      el.addEventListener('error', no);
+      timer = setTimeout(() => { const ok = el.readyState >= 1; (ok ? yes : no)(); }, 15000);
     });
   }
 
-  async function switchSource(src) {
-    if (src === currentSrc) return;
-    ensureGraph();
-    const ctx = window.GTAudio.ctx;
-    const from = active, to = 1 - active;
-    const position = els[from].src ? els[from].currentTime : 0;
-    currentSrc = src;
-    els[to].src = src;
-    await waitForMetadata(els[to]);
-    if (currentSrc !== src) return; // a newer switch replaced this one
-    if (isFinite(els[to].duration) && els[to].duration > 0) {
-      try { els[to].currentTime = position % els[to].duration; } catch (e) { /* not seekable yet */ }
+  async function setSource(url, opts) {
+    opts = opts || {};
+    label = opts.label || '';
+    if (url === current) { emit('state'); return; }
+    const from = els[active];
+    const pos = from.currentTime || 0;
+    const nextIx = 1 - active;
+    const next = els[nextIx];
+    current = url;
+    if (!url) {
+      from.pause();
+      playing = false;
+      emit('state');
+      return;
     }
+    next.src = url;
+    const ok = await loaded(next);
+    if (current !== url) return; // a newer switch won
+    if (!ok) { emit('state'); throw new Error('Could not load this audio.'); }
+    next.currentTime = opts.restart ? 0 : Math.min(pos, Math.max(0, (next.duration || pos) - 0.05));
     if (playing) {
-      try { await els[to].play(); } catch (e) { /* blocked until a user gesture */ }
+      graph();
+      try { await next.play(); } catch (e) { /* autoplay */ }
+      const ctx = window.MSAudio.ctx;
+      const t = ctx.currentTime;
+      gains[active].gain.setTargetAtTime(0, t, FADE / 3);
+      gains[nextIx].gain.setTargetAtTime(1, t, FADE / 3);
+      setTimeout(() => { if (els[1 - nextIx] !== next) els[1 - nextIx].pause(); }, FADE * 1000 + 80);
+    } else if (gains) {
+      gains[active].gain.value = 0;
+      gains[nextIx].gain.value = 1;
     }
-    const now = ctx.currentTime;
-    gains[to].gain.cancelScheduledValues(now);
-    gains[to].gain.setTargetAtTime(1, now, 0.06);
-    gains[from].gain.cancelScheduledValues(now);
-    gains[from].gain.setTargetAtTime(0, now, 0.06);
-    active = to;
-    const old = els[from];
-    setTimeout(() => { if (els[active] !== old) old.pause(); }, 400);
-  }
-
-  function apply() {
-    if (!track) return { ok: false };
-    if (track.type === 'synth') {
-      window.GTSynth.setMix(state);
-      return { ok: true };
-    }
-    const { src, reason } = sourceFor();
-    if (!src) return { ok: false, reason };
-    switchSource(src);
-    return { ok: true };
-  }
-
-  function silenceFiles() {
-    els.forEach((el) => el.pause());
-    if (gains) {
-      const now = window.GTAudio.ctx.currentTime;
-      gains.forEach((g) => {
-        g.gain.cancelScheduledValues(now);
-        g.gain.setTargetAtTime(0, now, 0.03);
-      });
-    }
+    active = nextIx;
+    emit('state');
   }
 
   async function play() {
-    if (!track) return { ok: false };
-    const ctx = window.GTAudio.ensure();
-    if (ctx.state === 'suspended') {
-      try { await ctx.resume(); } catch (e) { /* ignore */ }
-    }
-    playing = true;
-    if (track.type === 'synth') {
-      silenceFiles();
-      window.GTSynth.setMix(state);
-      window.GTSynth.start();
-      return { ok: true };
-    }
-    window.GTSynth.pause();
-    const r = apply();
-    if (!r.ok) {
-      playing = false;
-      return r;
-    }
-    const el = els[active];
-    if (el.src) {
-      try { await el.play(); } catch (e) { /* ignore */ }
-      if (gains) gains[active].gain.setTargetAtTime(1, ctx.currentTime, 0.05);
-    }
-    return { ok: true };
+    if (!current) return;
+    graph();
+    await window.MSAudio.resume();
+    gains.forEach((g, i) => { g.gain.value = i === active ? 1 : 0; });
+    try { await els[active].play(); playing = true; } catch (e) { playing = false; }
+    emit('state');
   }
 
   function pause() {
-    playing = false;
-    window.GTSynth.pause();
     els.forEach((el) => el.pause());
+    playing = false;
+    emit('state');
   }
 
-  function toggle() {
-    if (playing) {
-      pause();
-      return Promise.resolve({ ok: true });
-    }
-    return play();
+  function seek(t) {
+    const el = els[active];
+    if (el.duration) el.currentTime = Math.max(0, Math.min(el.duration - 0.05, t));
+    emit('time');
   }
 
-  function load(t, s) {
-    const resume = playing;
-    pause();
-    silenceFiles();
-    currentSrc = null;
-    els.forEach((el) => {
-      el.removeAttribute('src');
-      el.load();
-    });
-    track = t;
-    Object.assign(state, s || {});
-    const r = apply();
-    if (resume) play();
-    return r;
-  }
+  els.forEach((el, i) => el.addEventListener('timeupdate', () => { if (i === active) emit('time'); }));
 
-  function setState(s) {
-    Object.assign(state, s);
-    return apply();
-  }
-
-  window.GTPlayer = {
-    load,
-    setState,
-    play,
-    pause,
-    toggle,
+  window.MSPlayer = {
+    setSource, play, pause, seek,
+    toggle() { return playing ? pause() : play(); },
+    stop() { pause(); seek(0); },
     get playing() { return playing; },
-    get position() { return els[active].currentTime; }, // seconds into the current file
+    get src() { return current; },
+    get time() { return els[active].currentTime || 0; },
+    get duration() { return els[active].duration || 0; },
+    on(kind, fn) { handlers[kind].add(fn); return () => handlers[kind].delete(fn); },
   };
 })();

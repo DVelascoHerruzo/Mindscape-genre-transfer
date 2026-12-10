@@ -1,0 +1,972 @@
+{
+ "version": 1,
+ "generated": "2026-12-10",
+ "about": "Built by scripts/build_demo.py. 4 source clips x 3 targets per model; one clip per direction, so treat differences as illustrative, not significant.",
+ "judges": {
+  "clap": {
+   "model": "laion/clap-htsat-unfused",
+   "labels": {
+    "classical": "classical",
+    "jazz": "jazz",
+    "metal": "heavy metal",
+    "pop": "pop"
+   },
+   "templates": [
+    "{} music",
+    "a recording of {} music",
+    "this is a {} song"
+   ],
+   "real_clip_accuracy": "7/8",
+   "note": "Zero-shot; independent of all three models."
+  },
+  "vae_cls": {
+   "model": "the VAE's own style encoder + classifier",
+   "real_clip_accuracy": "2/8",
+   "note": "Trained on MIDI-synthesised audio and part of the VAE, so it is not an independent judge of the VAE."
+  },
+  "chroma": {
+   "note": "vae.audio.chroma_similarity to the source: 1 = same notes over time, ~0.04 = unrelated pieces."
+  },
+  "hm": {
+   "note": "Harmonic mean of CLAP P(target) and chroma, the same kind of rule as model/README.md's headline."
+  }
+ },
+ "runtime": {
+  "vae_python_cpu_seconds_per_clip": 3.6,
+  "note": "ACE-Step LoRA and MusicGen were run by the team on a GPU; their runtimes were not recorded with these files."
+ },
+ "summary": {
+  "source": {
+   "chroma": 1.0,
+   "clap_target": 0.0848,
+   "vae_cls_target": 0.2161,
+   "hm": 0.1235
+  },
+  "reference": {
+   "chroma": 0.0726,
+   "clap_target": 0.7577,
+   "vae_cls_target": 0.2785,
+   "hm": 0.1277
+  },
+  "vae": {
+   "chroma": 0.4483,
+   "clap_target": 0.27,
+   "vae_cls_target": 0.6598,
+   "hm": 0.3009
+  },
+  "ace-step-lora": {
+   "chroma": 0.4768,
+   "clap_target": 0.1918,
+   "vae_cls_target": 0.2307,
+   "hm": 0.2286
+  },
+  "musicgen": {
+   "chroma": 0.4601,
+   "clap_target": 0.4696,
+   "vae_cls_target": 0.1482,
+   "hm": 0.4274
+  }
+ },
+ "rows": [
+  {
+   "source": "classical",
+   "target": "jazz",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.5452,
+   "vae_cls_target": 0.0104,
+   "hm": 0.7057,
+   "clap": {
+    "classical": 0.4398,
+    "jazz": 0.5452,
+    "metal": 0.0015,
+    "pop": 0.0136
+   }
+  },
+  {
+   "source": "classical",
+   "target": "jazz",
+   "model": "reference",
+   "chroma": 0.0475,
+   "clap_target": 0.9642,
+   "vae_cls_target": 0.1182,
+   "hm": 0.0905,
+   "clap": {
+    "classical": 0.0265,
+    "jazz": 0.9642,
+    "metal": 0.005,
+    "pop": 0.0043
+   }
+  },
+  {
+   "source": "classical",
+   "target": "jazz",
+   "model": "vae",
+   "chroma": 0.6012,
+   "clap_target": 0.238,
+   "vae_cls_target": 0.1219,
+   "hm": 0.341,
+   "clap": {
+    "classical": 0.1035,
+    "jazz": 0.238,
+    "metal": 0.2986,
+    "pop": 0.3598
+   }
+  },
+  {
+   "source": "classical",
+   "target": "jazz",
+   "model": "ace-step-lora",
+   "chroma": 0.6203,
+   "clap_target": 0.6865,
+   "vae_cls_target": 0.1347,
+   "hm": 0.6517,
+   "clap": {
+    "classical": 0.2869,
+    "jazz": 0.6865,
+    "metal": 0.0063,
+    "pop": 0.0203
+   }
+  },
+  {
+   "source": "classical",
+   "target": "jazz",
+   "model": "musicgen",
+   "chroma": 0.5292,
+   "clap_target": 0.6777,
+   "vae_cls_target": 0.6384,
+   "hm": 0.5943,
+   "clap": {
+    "classical": 0.1681,
+    "jazz": 0.6777,
+    "metal": 0.0735,
+    "pop": 0.0807
+   }
+  },
+  {
+   "source": "classical",
+   "target": "metal",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0015,
+   "vae_cls_target": 0.0017,
+   "hm": 0.003,
+   "clap": {
+    "classical": 0.4398,
+    "jazz": 0.5452,
+    "metal": 0.0015,
+    "pop": 0.0136
+   }
+  },
+  {
+   "source": "classical",
+   "target": "metal",
+   "model": "reference",
+   "chroma": 0.0779,
+   "clap_target": 0.9997,
+   "vae_cls_target": 0.007,
+   "hm": 0.1446,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0001,
+    "metal": 0.9997,
+    "pop": 0.0001
+   }
+  },
+  {
+   "source": "classical",
+   "target": "metal",
+   "model": "vae",
+   "chroma": 0.6895,
+   "clap_target": 0.3914,
+   "vae_cls_target": 0.9938,
+   "hm": 0.4993,
+   "clap": {
+    "classical": 0.0477,
+    "jazz": 0.357,
+    "metal": 0.3914,
+    "pop": 0.204
+   }
+  },
+  {
+   "source": "classical",
+   "target": "metal",
+   "model": "ace-step-lora",
+   "chroma": 0.6053,
+   "clap_target": 0.0031,
+   "vae_cls_target": 0.9263,
+   "hm": 0.0061,
+   "clap": {
+    "classical": 0.294,
+    "jazz": 0.67,
+    "metal": 0.0031,
+    "pop": 0.033
+   }
+  },
+  {
+   "source": "classical",
+   "target": "metal",
+   "model": "musicgen",
+   "chroma": 0.5515,
+   "clap_target": 0.5119,
+   "vae_cls_target": 0.039,
+   "hm": 0.531,
+   "clap": {
+    "classical": 0.044,
+    "jazz": 0.31,
+    "metal": 0.5119,
+    "pop": 0.134
+   }
+  },
+  {
+   "source": "classical",
+   "target": "pop",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0136,
+   "vae_cls_target": 0.0023,
+   "hm": 0.0267,
+   "clap": {
+    "classical": 0.4398,
+    "jazz": 0.5452,
+    "metal": 0.0015,
+    "pop": 0.0136
+   }
+  },
+  {
+   "source": "classical",
+   "target": "pop",
+   "model": "reference",
+   "chroma": 0.1409,
+   "clap_target": 0.4666,
+   "vae_cls_target": 0.1108,
+   "hm": 0.2165,
+   "clap": {
+    "classical": 0.0405,
+    "jazz": 0.16,
+    "metal": 0.333,
+    "pop": 0.4666
+   }
+  },
+  {
+   "source": "classical",
+   "target": "pop",
+   "model": "vae",
+   "chroma": 0.6597,
+   "clap_target": 0.4868,
+   "vae_cls_target": 0.4674,
+   "hm": 0.5602,
+   "clap": {
+    "classical": 0.1413,
+    "jazz": 0.305,
+    "metal": 0.067,
+    "pop": 0.4868
+   }
+  },
+  {
+   "source": "classical",
+   "target": "pop",
+   "model": "ace-step-lora",
+   "chroma": 0.5861,
+   "clap_target": 0.0999,
+   "vae_cls_target": 0.0267,
+   "hm": 0.1707,
+   "clap": {
+    "classical": 0.2832,
+    "jazz": 0.6134,
+    "metal": 0.0035,
+    "pop": 0.0999
+   }
+  },
+  {
+   "source": "classical",
+   "target": "pop",
+   "model": "musicgen",
+   "chroma": 0.524,
+   "clap_target": 0.5227,
+   "vae_cls_target": 0.0991,
+   "hm": 0.5233,
+   "clap": {
+    "classical": 0.0573,
+    "jazz": 0.3775,
+    "metal": 0.0424,
+    "pop": 0.5227
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "classical",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.3235,
+   "vae_cls_target": 0.6122,
+   "hm": 0.4889,
+   "clap": {
+    "classical": 0.3235,
+    "jazz": 0.6188,
+    "metal": 0.0496,
+    "pop": 0.008
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "classical",
+   "model": "reference",
+   "chroma": 0.0403,
+   "clap_target": 0.6002,
+   "vae_cls_target": 0.878,
+   "hm": 0.0755,
+   "clap": {
+    "classical": 0.6002,
+    "jazz": 0.3741,
+    "metal": 0.0059,
+    "pop": 0.0198
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "classical",
+   "model": "vae",
+   "chroma": 0.3874,
+   "clap_target": 0.0518,
+   "vae_cls_target": 0.9887,
+   "hm": 0.0914,
+   "clap": {
+    "classical": 0.0518,
+    "jazz": 0.1744,
+    "metal": 0.6653,
+    "pop": 0.1084
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "classical",
+   "model": "ace-step-lora",
+   "chroma": 0.4167,
+   "clap_target": 0.2433,
+   "vae_cls_target": 0.0824,
+   "hm": 0.3072,
+   "clap": {
+    "classical": 0.2433,
+    "jazz": 0.7121,
+    "metal": 0.0407,
+    "pop": 0.0039
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "classical",
+   "model": "musicgen",
+   "chroma": 0.3963,
+   "clap_target": 0.271,
+   "vae_cls_target": 0.021,
+   "hm": 0.3219,
+   "clap": {
+    "classical": 0.271,
+    "jazz": 0.6888,
+    "metal": 0.0131,
+    "pop": 0.0272
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "metal",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0496,
+   "vae_cls_target": 0.0218,
+   "hm": 0.0945,
+   "clap": {
+    "classical": 0.3235,
+    "jazz": 0.6188,
+    "metal": 0.0496,
+    "pop": 0.008
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "metal",
+   "model": "reference",
+   "chroma": 0.0042,
+   "clap_target": 0.9997,
+   "vae_cls_target": 0.007,
+   "hm": 0.0083,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0001,
+    "metal": 0.9997,
+    "pop": 0.0001
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "metal",
+   "model": "vae",
+   "chroma": 0.3569,
+   "clap_target": 0.5751,
+   "vae_cls_target": 0.9956,
+   "hm": 0.4404,
+   "clap": {
+    "classical": 0.0313,
+    "jazz": 0.2612,
+    "metal": 0.5751,
+    "pop": 0.1323
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "metal",
+   "model": "ace-step-lora",
+   "chroma": 0.4286,
+   "clap_target": 0.0463,
+   "vae_cls_target": 0.0941,
+   "hm": 0.0836,
+   "clap": {
+    "classical": 0.2412,
+    "jazz": 0.5735,
+    "metal": 0.0463,
+    "pop": 0.1389
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "metal",
+   "model": "musicgen",
+   "chroma": 0.3745,
+   "clap_target": 0.3205,
+   "vae_cls_target": 0.0721,
+   "hm": 0.3454,
+   "clap": {
+    "classical": 0.0388,
+    "jazz": 0.5587,
+    "metal": 0.3205,
+    "pop": 0.0821
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "pop",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.008,
+   "vae_cls_target": 0.1396,
+   "hm": 0.016,
+   "clap": {
+    "classical": 0.3235,
+    "jazz": 0.6188,
+    "metal": 0.0496,
+    "pop": 0.008
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "pop",
+   "model": "reference",
+   "chroma": 0.0242,
+   "clap_target": 0.4666,
+   "vae_cls_target": 0.1108,
+   "hm": 0.046,
+   "clap": {
+    "classical": 0.0405,
+    "jazz": 0.16,
+    "metal": 0.333,
+    "pop": 0.4666
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "pop",
+   "model": "vae",
+   "chroma": 0.3895,
+   "clap_target": 0.3034,
+   "vae_cls_target": 0.5698,
+   "hm": 0.3411,
+   "clap": {
+    "classical": 0.0876,
+    "jazz": 0.3628,
+    "metal": 0.2463,
+    "pop": 0.3034
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "pop",
+   "model": "ace-step-lora",
+   "chroma": 0.447,
+   "clap_target": 0.0367,
+   "vae_cls_target": 0.1968,
+   "hm": 0.0678,
+   "clap": {
+    "classical": 0.1508,
+    "jazz": 0.8012,
+    "metal": 0.0113,
+    "pop": 0.0367
+   }
+  },
+  {
+   "source": "jazz",
+   "target": "pop",
+   "model": "musicgen",
+   "chroma": 0.3593,
+   "clap_target": 0.4144,
+   "vae_cls_target": 0.11,
+   "hm": 0.3849,
+   "clap": {
+    "classical": 0.0144,
+    "jazz": 0.55,
+    "metal": 0.0212,
+    "pop": 0.4144
+   }
+  },
+  {
+   "source": "metal",
+   "target": "classical",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0,
+   "vae_cls_target": 0.2581,
+   "hm": 0.0001,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0004,
+    "metal": 0.9989,
+    "pop": 0.0006
+   }
+  },
+  {
+   "source": "metal",
+   "target": "classical",
+   "model": "reference",
+   "chroma": 0.107,
+   "clap_target": 0.6002,
+   "vae_cls_target": 0.878,
+   "hm": 0.1816,
+   "clap": {
+    "classical": 0.6002,
+    "jazz": 0.3741,
+    "metal": 0.0059,
+    "pop": 0.0198
+   }
+  },
+  {
+   "source": "metal",
+   "target": "classical",
+   "model": "vae",
+   "chroma": 0.3291,
+   "clap_target": 0.011,
+   "vae_cls_target": 0.9833,
+   "hm": 0.0214,
+   "clap": {
+    "classical": 0.011,
+    "jazz": 0.0398,
+    "metal": 0.9092,
+    "pop": 0.04
+   }
+  },
+  {
+   "source": "metal",
+   "target": "classical",
+   "model": "ace-step-lora",
+   "chroma": 0.3232,
+   "clap_target": 0.0504,
+   "vae_cls_target": 0.1792,
+   "hm": 0.0873,
+   "clap": {
+    "classical": 0.0504,
+    "jazz": 0.0931,
+    "metal": 0.8359,
+    "pop": 0.0205
+   }
+  },
+  {
+   "source": "metal",
+   "target": "classical",
+   "model": "musicgen",
+   "chroma": 0.4134,
+   "clap_target": 0.0853,
+   "vae_cls_target": 0.0104,
+   "hm": 0.1414,
+   "clap": {
+    "classical": 0.0853,
+    "jazz": 0.8561,
+    "metal": 0.0265,
+    "pop": 0.0322
+   }
+  },
+  {
+   "source": "metal",
+   "target": "jazz",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0004,
+   "vae_cls_target": 0.5701,
+   "hm": 0.0008,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0004,
+    "metal": 0.9989,
+    "pop": 0.0006
+   }
+  },
+  {
+   "source": "metal",
+   "target": "jazz",
+   "model": "reference",
+   "chroma": 0.1541,
+   "clap_target": 0.9642,
+   "vae_cls_target": 0.1182,
+   "hm": 0.2658,
+   "clap": {
+    "classical": 0.0265,
+    "jazz": 0.9642,
+    "metal": 0.005,
+    "pop": 0.0043
+   }
+  },
+  {
+   "source": "metal",
+   "target": "jazz",
+   "model": "vae",
+   "chroma": 0.2547,
+   "clap_target": 0.0576,
+   "vae_cls_target": 0.0087,
+   "hm": 0.0939,
+   "clap": {
+    "classical": 0.0069,
+    "jazz": 0.0576,
+    "metal": 0.8995,
+    "pop": 0.036
+   }
+  },
+  {
+   "source": "metal",
+   "target": "jazz",
+   "model": "ace-step-lora",
+   "chroma": 0.2527,
+   "clap_target": 0.0413,
+   "vae_cls_target": 0.084,
+   "hm": 0.0709,
+   "clap": {
+    "classical": 0.0071,
+    "jazz": 0.0413,
+    "metal": 0.9354,
+    "pop": 0.0163
+   }
+  },
+  {
+   "source": "metal",
+   "target": "jazz",
+   "model": "musicgen",
+   "chroma": 0.4287,
+   "clap_target": 0.7527,
+   "vae_cls_target": 0.2233,
+   "hm": 0.5463,
+   "clap": {
+    "classical": 0.0381,
+    "jazz": 0.7527,
+    "metal": 0.1176,
+    "pop": 0.0916
+   }
+  },
+  {
+   "source": "metal",
+   "target": "pop",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0006,
+   "vae_cls_target": 0.0084,
+   "hm": 0.0012,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0004,
+    "metal": 0.9989,
+    "pop": 0.0006
+   }
+  },
+  {
+   "source": "metal",
+   "target": "pop",
+   "model": "reference",
+   "chroma": 0.0269,
+   "clap_target": 0.4666,
+   "vae_cls_target": 0.1108,
+   "hm": 0.0509,
+   "clap": {
+    "classical": 0.0405,
+    "jazz": 0.16,
+    "metal": 0.333,
+    "pop": 0.4666
+   }
+  },
+  {
+   "source": "metal",
+   "target": "pop",
+   "model": "vae",
+   "chroma": 0.2918,
+   "clap_target": 0.2174,
+   "vae_cls_target": 0.5263,
+   "hm": 0.2491,
+   "clap": {
+    "classical": 0.0335,
+    "jazz": 0.2239,
+    "metal": 0.5252,
+    "pop": 0.2174
+   }
+  },
+  {
+   "source": "metal",
+   "target": "pop",
+   "model": "ace-step-lora",
+   "chroma": 0.3063,
+   "clap_target": 0.0074,
+   "vae_cls_target": 0.0093,
+   "hm": 0.0145,
+   "clap": {
+    "classical": 0.0017,
+    "jazz": 0.0106,
+    "metal": 0.9803,
+    "pop": 0.0074
+   }
+  },
+  {
+   "source": "metal",
+   "target": "pop",
+   "model": "musicgen",
+   "chroma": 0.4214,
+   "clap_target": 0.2727,
+   "vae_cls_target": 0.16,
+   "hm": 0.3311,
+   "clap": {
+    "classical": 0.0125,
+    "jazz": 0.6868,
+    "metal": 0.028,
+    "pop": 0.2727
+   }
+  },
+  {
+   "source": "pop",
+   "target": "classical",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0106,
+   "vae_cls_target": 0.0022,
+   "hm": 0.0209,
+   "clap": {
+    "classical": 0.0106,
+    "jazz": 0.0308,
+    "metal": 0.0334,
+    "pop": 0.9253
+   }
+  },
+  {
+   "source": "pop",
+   "target": "classical",
+   "model": "reference",
+   "chroma": 0.0571,
+   "clap_target": 0.6002,
+   "vae_cls_target": 0.878,
+   "hm": 0.1042,
+   "clap": {
+    "classical": 0.6002,
+    "jazz": 0.3741,
+    "metal": 0.0059,
+    "pop": 0.0198
+   }
+  },
+  {
+   "source": "pop",
+   "target": "classical",
+   "model": "vae",
+   "chroma": 0.4828,
+   "clap_target": 0.067,
+   "vae_cls_target": 0.9908,
+   "hm": 0.1177,
+   "clap": {
+    "classical": 0.067,
+    "jazz": 0.1632,
+    "metal": 0.6294,
+    "pop": 0.1403
+   }
+  },
+  {
+   "source": "pop",
+   "target": "classical",
+   "model": "ace-step-lora",
+   "chroma": 0.5806,
+   "clap_target": 0.4814,
+   "vae_cls_target": 0.0039,
+   "hm": 0.5264,
+   "clap": {
+    "classical": 0.4814,
+    "jazz": 0.3111,
+    "metal": 0.0327,
+    "pop": 0.1749
+   }
+  },
+  {
+   "source": "pop",
+   "target": "classical",
+   "model": "musicgen",
+   "chroma": 0.5176,
+   "clap_target": 0.0837,
+   "vae_cls_target": 0.0113,
+   "hm": 0.1441,
+   "clap": {
+    "classical": 0.0837,
+    "jazz": 0.5402,
+    "metal": 0.2803,
+    "pop": 0.0959
+   }
+  },
+  {
+   "source": "pop",
+   "target": "jazz",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0308,
+   "vae_cls_target": 0.9598,
+   "hm": 0.0597,
+   "clap": {
+    "classical": 0.0106,
+    "jazz": 0.0308,
+    "metal": 0.0334,
+    "pop": 0.9253
+   }
+  },
+  {
+   "source": "pop",
+   "target": "jazz",
+   "model": "reference",
+   "chroma": 0.0827,
+   "clap_target": 0.9642,
+   "vae_cls_target": 0.1182,
+   "hm": 0.1524,
+   "clap": {
+    "classical": 0.0265,
+    "jazz": 0.9642,
+    "metal": 0.005,
+    "pop": 0.0043
+   }
+  },
+  {
+   "source": "pop",
+   "target": "jazz",
+   "model": "vae",
+   "chroma": 0.4438,
+   "clap_target": 0.2462,
+   "vae_cls_target": 0.2795,
+   "hm": 0.3167,
+   "clap": {
+    "classical": 0.058,
+    "jazz": 0.2462,
+    "metal": 0.4172,
+    "pop": 0.2786
+   }
+  },
+  {
+   "source": "pop",
+   "target": "jazz",
+   "model": "ace-step-lora",
+   "chroma": 0.5769,
+   "clap_target": 0.4379,
+   "vae_cls_target": 0.9806,
+   "hm": 0.4979,
+   "clap": {
+    "classical": 0.0263,
+    "jazz": 0.4379,
+    "metal": 0.0809,
+    "pop": 0.4548
+   }
+  },
+  {
+   "source": "pop",
+   "target": "jazz",
+   "model": "musicgen",
+   "chroma": 0.5121,
+   "clap_target": 0.763,
+   "vae_cls_target": 0.3674,
+   "hm": 0.6129,
+   "clap": {
+    "classical": 0.0832,
+    "jazz": 0.763,
+    "metal": 0.0539,
+    "pop": 0.0999
+   }
+  },
+  {
+   "source": "pop",
+   "target": "metal",
+   "model": "source",
+   "chroma": 1.0,
+   "clap_target": 0.0334,
+   "vae_cls_target": 0.0064,
+   "hm": 0.0646,
+   "clap": {
+    "classical": 0.0106,
+    "jazz": 0.0308,
+    "metal": 0.0334,
+    "pop": 0.9253
+   }
+  },
+  {
+   "source": "pop",
+   "target": "metal",
+   "model": "reference",
+   "chroma": 0.1087,
+   "clap_target": 0.9997,
+   "vae_cls_target": 0.007,
+   "hm": 0.1961,
+   "clap": {
+    "classical": 0.0,
+    "jazz": 0.0001,
+    "metal": 0.9997,
+    "pop": 0.0001
+   }
+  },
+  {
+   "source": "pop",
+   "target": "metal",
+   "model": "vae",
+   "chroma": 0.4928,
+   "clap_target": 0.5938,
+   "vae_cls_target": 0.9923,
+   "hm": 0.5386,
+   "clap": {
+    "classical": 0.024,
+    "jazz": 0.1851,
+    "metal": 0.5938,
+    "pop": 0.1972
+   }
+  },
+  {
+   "source": "pop",
+   "target": "metal",
+   "model": "ace-step-lora",
+   "chroma": 0.578,
+   "clap_target": 0.167,
+   "vae_cls_target": 0.0504,
+   "hm": 0.2591,
+   "clap": {
+    "classical": 0.011,
+    "jazz": 0.0855,
+    "metal": 0.167,
+    "pop": 0.7365
+   }
+  },
+  {
+   "source": "pop",
+   "target": "metal",
+   "model": "musicgen",
+   "chroma": 0.4937,
+   "clap_target": 0.9597,
+   "vae_cls_target": 0.0262,
+   "hm": 0.652,
+   "clap": {
+    "classical": 0.0017,
+    "jazz": 0.0254,
+    "metal": 0.9597,
+    "pop": 0.0132
+   }
+  }
+ ]
+}

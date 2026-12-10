@@ -1,0 +1,10 @@
+# torch and torchaudio must be a matching pair on a fresh install.
+# This set passed all tests on Linux x86-64. (Also tested: the class env on Apple silicon, torch 2.13.)
+torch==2.11.0
+torchaudio==2.11.0
+numpy==2.2.6
+scipy==1.15.2
+huggingface_hub==1.33.0   # only for BigVGAN (tested on Apple silicon only)
+# Not pip packages:
+#   ffmpeg            only to read MP3/WAV in vae.transfer
+#   FluidSynth 2.6.2  only to build the dataset, see README.md
