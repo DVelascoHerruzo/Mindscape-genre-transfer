@@ -14,7 +14,8 @@
   'use strict';
 
   const MAX_SECONDS = 60;
-  const WORKER_URL = 'js/midi/transcribe-worker.js';
+  const QS = (document.currentScript && new URL(document.currentScript.src).search) || ''; // ?v=<deploy>
+  const WORKER_URL = 'js/midi/transcribe-worker.js' + QS;
   let worker = null;
 
   function supported() {

@@ -4,6 +4,7 @@
   'use strict';
 
   const CFG = window.MS_CONFIG;
+  const QS = (document.currentScript && new URL(document.currentScript.src).search) || ''; // ?v=<deploy>
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const DESKTOP_MQ = window.matchMedia('(min-width: 1100px)'); // must match css/style.css
@@ -676,7 +677,7 @@
     renderAB();
     applyTheme();
     const [manifest, metrics, meta] = await Promise.allSettled([
-      loadJson('demo/manifest.json'), loadJson('demo/metrics.json'), loadJson('models/vae/vae_meta.json'),
+      loadJson('demo/manifest.json' + QS), loadJson('demo/metrics.json' + QS), loadJson('models/vae/vae_meta.json' + QS),
     ]);
     state.manifest = manifest.status === 'fulfilled' ? manifest.value : null;
     state.metrics = metrics.status === 'fulfilled' ? metrics.value : null;

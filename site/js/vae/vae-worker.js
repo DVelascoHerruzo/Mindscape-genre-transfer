@@ -8,7 +8,8 @@
 
 const ORT_VERSION = '1.31.1';
 const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@' + ORT_VERSION + '/dist/';
-importScripts(ORT_BASE + 'ort.min.js', 'dsp.js', 'vae-core.js');
+const QS = self.location.search; // ?v=<deploy>: new URLs on every deploy, so caches never mix versions
+importScripts(ORT_BASE + 'ort.min.js', 'dsp.js' + QS, 'vae-core.js' + QS);
 
 const MODEL_DIR = new URL('../../models/vae/', self.location.href).href;
 const VAE = self.MindscapeVAE;
@@ -31,21 +32,26 @@ async function fetchWithProgress(url, label, share, offset) {
   }
 }
 
+/* Content-Length is only a progress hint: GitHub Pages gzips .onnx files, so it gives the
+   compressed size while the stream yields the decompressed bytes. Size the result from the data. */
 async function fetchOnce(url, label, share, offset) {
   const res = await fetch(url);
   if (!res.ok) throw new Error('Could not download ' + url.split('/').pop() + ' (' + res.status + ')');
-  const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
-  const out = new Uint8Array(total);
+  if (!res.body) return new Uint8Array(await res.arrayBuffer());
+  const hint = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
+  const chunks = [];
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    out.set(value, got);
+    chunks.push(value);
     got += value.length;
-    progress(label, offset + share * Math.min(1, got / total));
+    if (hint) progress(label, offset + share * Math.min(0.99, got / hint));
   }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
   return out;
 }
 
@@ -53,9 +59,9 @@ async function init() {
   ort.env.wasm.wasmPaths = ORT_BASE;
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, self.navigator.hardwareConcurrency || 1) : 1;
   progress('Loading model', 0);
-  const meta = await (await fetch(MODEL_DIR + 'vae_meta.json')).json();
-  const encBytes = await fetchWithProgress(MODEL_DIR + 'encoder.onnx', 'Loading model', 0.48, 0);
-  const decBytes = await fetchWithProgress(MODEL_DIR + 'decoder.onnx', 'Loading model', 0.48, 0.48);
+  const meta = await (await fetch(MODEL_DIR + 'vae_meta.json' + QS)).json();
+  const encBytes = await fetchWithProgress(MODEL_DIR + 'encoder.onnx' + QS, 'Loading model', 0.48, 0);
+  const decBytes = await fetchWithProgress(MODEL_DIR + 'decoder.onnx' + QS, 'Loading model', 0.48, 0.48);
   const opts = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
   enc = await ort.InferenceSession.create(encBytes, opts);
   dec = await ort.InferenceSession.create(decBytes, opts);
