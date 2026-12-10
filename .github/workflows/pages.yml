@@ -4,8 +4,10 @@
 #   1. Every push to prod starts this workflow (merging a PR is a push to prod).
 #   2. The "gate" job checks that the pushed commit is the merge commit of a merged PR whose base is prod.
 #      Direct pushes to prod fail that check, and the deploy job is skipped (a notice explains why).
-#   3. The "deploy" job uploads site/ exactly as it is and publishes it. There is no build step:
+#   3. The "deploy" job uploads site/ and publishes it. There is no build step:
 #      site/ is self-contained: the VAE (ONNX), the demo gallery (MP3) and metrics are committed in it.
+#      The only change is the cache stamp: index.html's "?v=dev" becomes "?v=<commit>", so returning
+#      visitors fetch the new CSS/JS (Pages lets browsers cache files for 10 minutes).
 #
 # One-time setup (repo settings): Settings -> Pages -> Source: "GitHub Actions", and
 # Settings -> Environments -> github-pages -> Deployment branches must allow "prod".
@@ -66,6 +68,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp asset URLs with this commit
+        run: |
+          sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" site/index.html
+          grep -c "?v=${GITHUB_SHA::7}" site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

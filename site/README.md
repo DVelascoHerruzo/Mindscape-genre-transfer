@@ -55,7 +55,7 @@ Every number on the site comes from `demo/metrics.json` (rendered by `js/views.j
 
 ## Publish on GitHub Pages
 
-**The site is published only when a pull request into `prod` is merged.** The workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) runs on every push to `prod`, checks that the pushed commit is the merge of a pull request, and then uploads `site/` as it is. A direct push to `prod` does not deploy; the run shows a "Site not deployed" notice instead. [`site-check.yml`](../.github/workflows/site-check.yml) runs `scripts/check_site.py` and `node --check` on every pull request.
+**The site is published only when a pull request into `prod` is merged.** The workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) runs on every push to `prod`, checks that the pushed commit is the merge of a pull request, and then uploads `site/`. Its only change is a cache stamp: every `?v=dev` in `index.html` becomes `?v=<commit>`, and the scripts pass that on to their workers, data and model files. Pages lets browsers cache files for 10 minutes, so without the stamp a returning visitor could get the new page with the old CSS and see an empty page. Keep `?v=dev` on every local stylesheet and script you add to `index.html`; `scripts/check_site.py` enforces it. A direct push to `prod` does not deploy; the run shows a "Site not deployed" notice instead. [`site-check.yml`](../.github/workflows/site-check.yml) runs `scripts/check_site.py` and `node --check` on every pull request.
 
 Rules that keep Pages working:
 

@@ -7,6 +7,8 @@ Checks that:
   * demo/manifest.json, demo/metrics.json and models/vae/vae_meta.json parse and agree with config.js;
   * every file the manifest and index.html point to exists, and every local URL is relative
     (the site is served from /Mindscape-genre-transfer/ on GitHub Pages);
+  * every local stylesheet and script in index.html ends in ?v=dev, which the deploy stamps with the
+    commit, so a browser never mixes a new page with cached old CSS/JS;
   * server/presets.yaml covers every genre and every server model in config.js;
   * no file under site/ is a WAV or over GitHub's 100 MB limit.
 Exits 1 with a list of problems, 0 when everything passes. Never changes anything.
@@ -147,6 +149,8 @@ def main():
     for url in links.urls:
         if is_local(url):
             site_file(url, "index.html")
+            if url.split("?")[0].endswith((".css", ".js")) and not url.endswith("?v=dev"):
+                problem(f"index.html: {url} must end in ?v=dev (cache-busting, stamped on deploy)")
 
     for f in SITE.rglob("*"):
         if f.is_file():
