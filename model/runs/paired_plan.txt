@@ -1,0 +1,5 @@
+Written 2026-12-08 before any paired run was scored.
+Candidates: --pair 0.5 and --pair 0.8, seeds 0 and 1, beta 0.10, everything else default.
+Baseline: v1 (b10_s0/b10_s1), selection score 0.411.
+Rule: mean over both directions and both seeds of harmonic_mean(probe, chroma) at strength 1, validation split.
+Also report pop->classical probe separately (the failure this targets). Test split stays unscored.
