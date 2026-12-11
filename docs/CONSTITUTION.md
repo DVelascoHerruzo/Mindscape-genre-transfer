@@ -57,6 +57,9 @@ There is one control with three presets. Each method maps it to its own paramete
 
 - VAE: `z_s' = (1 − s)·z_s + s·target`. The target is one real training piece's style, by default the genre's most typical (medoid) example; the genre average is the alternative.
 - ACE-Step: lower `audio_cover_strength` = more change (the documentation suggests 0.2 for style transfer).
+  On the GPU server, `cover_noise_strength` 0.4 / 0.3 / 0.2 (in `server/presets.yaml`, server-only) sets how close to the
+  source the diffusion starts. It is what keeps the source's notes: with ACE-Step's default of 0, the output was unrelated
+  to the source (chroma ≈ 0.05). The Hugging Face Space does not expose it.
 - The numbers live in **`site/js/config.js`**, which the server also reads. Edit them there only.
 
 ## 3. Sources of truth

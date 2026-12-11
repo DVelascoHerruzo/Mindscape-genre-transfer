@@ -15,6 +15,7 @@ vae:
 
 musicgen:
   model: facebook/musicgen-melody       # weights CC BY-NC 4.0 (non-commercial)
+  offload_when_idle: false              # true = keep it in RAM between jobs (small GPUs; presets.lowvram.yaml)
 
 ace-step-lora:
   project_root: ACE-Step-1.5            # the ACE-Step 1.5 checkout (or ACESTEP_ROOT)
@@ -22,7 +23,16 @@ ace-step-lora:
   inference_steps: 8
   shift: 3.0                            # the docs' value for turbo
   offload_to_cpu: true                  # recommended below 20 GB of VRAM (Colab T4 = 16 GB)
+  offload_dit_to_cpu: false             # true = the DiT leaves the GPU between jobs (small GPUs; presets.lowvram.yaml)
   init_llm: false                       # Cover skips the LM planner
+  # How close to the source the diffusion starts: 0 = pure noise, 1 = the source itself. ACE-Step's
+  # default is 0, and then Cover keeps only the source's coarse semantic tokens: on an RTX 3080 the
+  # output's chroma vs the source was ~0.05 (an unrelated piece). Sweep on 4 demo directions, 1 seed,
+  # turbo 8 steps, no LoRA (mean chroma vs source / mean CLAP P(target)):
+  #   0.2 → 0.28 / 0.40   0.3 → ~0.37 / ~0.25   0.4 → 0.61 / 0.21   0.5 → 0.78 / 0.20
+  # (team's LoRA gallery: 0.48 / 0.19). The turbo schedule snaps the value to its timesteps, so 0.5
+  # and 0.6 give the same output, as do 0.7 and 0.8. Not available on the Hugging Face Space.
+  cover_noise_strength: {subtle: 0.4, balanced: 0.3, bold: 0.2}
   lora:
     scale: 1.0                          # 0..1
     paths:                              # PEFT folders (adapter_config.json + adapter_model.safetensors)

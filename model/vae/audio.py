@@ -1,6 +1,8 @@
 """Audio <-> mel conversion and the chroma content metric."""
 
 import math
+import os
+import shutil
 import subprocess
 from functools import lru_cache
 
@@ -99,9 +101,22 @@ def chroma_similarity(a, b):
     return float(torch.cosine_similarity(x[:, audible], y[:, audible], dim=0).mean())
 
 
+def ffmpeg_exe():
+    """$FFMPEG, else ffmpeg on PATH, else the binary bundled with imageio-ffmpeg (if installed)."""
+    exe = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        return "ffmpeg"
+
+
 def read_audio(path, seconds=None):
     """Decode anything ffmpeg understands to 44.1 kHz mono."""
-    command = ["ffmpeg", "-v", "error", "-i", str(path)]
+    command = [ffmpeg_exe(), "-v", "error", "-i", str(path)]
     if seconds:
         command += ["-t", str(seconds)]
     command += ["-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"]

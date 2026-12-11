@@ -32,9 +32,27 @@ pip install -r server/requirements.txt
 python -m uvicorn server.app:app --port 8000
 ```
 
-Then click **GPU server** on the site (a local copy, `python -m http.server` in `site/`, or the
-Pages site) and enter `http://localhost:8000`. Without a GPU, test the plumbing with the mock
-backends: they return an EQ'd copy of the input.
+Then open the site with `?server=http://localhost:8000` (or click **Models** → *Own GPU server*
+and enter `http://localhost:8000`).
+
+### On this computer's NVIDIA GPU (Windows), with all three models
+
+ACE-Step 1.5 brings its own CUDA environment, so the server runs with that environment's Python:
+
+```powershell
+git clone https://github.com/ACE-Music/ACE-Step-1.5 C:\musicst\ACE-Step-1.5   # outside OneDrive
+cd C:\musicst\ACE-Step-1.5; uv sync                                          # torch 2.7.1 + CUDA 12.8 (add --system-certs behind a TLS-inspecting proxy)
+uv pip install --python C:\musicst\ACE-Step-1.5\.venv\Scripts\python.exe -r <repo>\server\requirements.txt
+powershell -ExecutionPolicy Bypass -File <repo>\server\start_local.ps1          # server + the site, connected
+```
+
+`start_local.ps1` listens on 127.0.0.1 only (no other computer can reach it), keeps model
+downloads in `C:\musicst\hf`, and opens the live site with `?server=http://localhost:8000`, which
+switches ACE-Step and MusicGen to this server (on a site deployed before 2026-12-11, open the
+Models chip instead, choose GPU server and connect to `http://localhost:8000`). Chrome may ask to let the site reach "apps on this
+device": allow it. The first start downloads the models (MusicGen-Melody ≈ 6 GB, ACE-Step 1.5 turbo
+several GB). Without a GPU, test the plumbing with the mock backends: they return an EQ'd copy of
+the input.
 
 ```bash
 MINDSCAPE_MOCK=musicgen,ace-step-lora python -m uvicorn server.app:app --port 8000
@@ -58,7 +76,7 @@ MINDSCAPE_MOCK=musicgen,ace-step-lora python -m uvicorn server.app:app --port 80
 |---|---|---|---|
 | `vae` | `backends/vae.py`, reuses `model/vae` | `best.pt`; BigVGAN if downloaded (`python -m vae.vocoder --download` in `model/`), else Griffin-Lim | `style_mix` 0.4 / 0.7 / 1.0 |
 | `musicgen` | `backends/musicgen.py`, transformers `MusicgenMelodyForConditionalGeneration` | GPU recommended; weights CC BY-NC 4.0 | `guidance_scale` 2.0 / 3.0 / 4.5 |
-| `ace-step-lora` | `backends/acestep.py`, ACE-Step 1.5 *Cover* task | CUDA GPU, an ACE-Step 1.5 checkout, PEFT LoRA folders | `audio_cover_strength` 0.6 / 0.4 / 0.2 |
+| `ace-step-lora` | `backends/acestep.py`, ACE-Step 1.5 *Cover* task | CUDA GPU, an ACE-Step 1.5 checkout, PEFT LoRA folders | `audio_cover_strength` 0.6 / 0.4 / 0.2 and `cover_noise_strength` 0.4 / 0.3 / 0.2 (presets.yaml) |
 
 ACE-Step and MusicGen get a caption for the target genre from `site/js/config.js` → `captions`
 (the same captions the site sends to the Hugging Face Spaces); a `captions:` map in `presets.yaml`
@@ -68,10 +86,19 @@ The site can also run ACE-Step and MusicGen without this server, on their public
 Spaces (docs/CONSTITUTION.md §4.3). Use this server when you need what the Spaces can't do: the
 team's LoRA, MusicGen's strength presets, longer MusicGen output, or no daily quota.
 
-> **Not yet tested on a GPU.** The ACE-Step and MusicGen backends follow the libraries'
-> documented APIs (ACE-Step 1.5 `docs/en/INFERENCE.md`; transformers MusicGen-Melody). Locally,
-> only the VAE and the mock backends were exercised end to end. Run the Colab notebook to test the
-> GPU backends, and record the settings you evaluate.
+> **Tested on an RTX 3080 (10 GB), Windows, 2026-12-11** (`start_local.ps1`, which picks
+> `presets.lowvram.yaml` below 14 GB). All three models load on CUDA; idle VRAM ≈ 1.1 GB.
+>
+> | Model | Time for a 30 s clip | Chroma vs source (1 clip) |
+> |---|---|---|
+> | `vae` | 1–3 s | 0.66 |
+> | `musicgen` (melody, fp16) | ≈ 52 s | 0.52 |
+> | `ace-step-lora` (turbo, **no LoRA**) | 8–16 s | 0.28–0.61 by preset (mean of 4 directions) |
+>
+> ACE-Step needed `cover_noise_strength` (see presets.yaml for the sweep); MusicGen needed a fix
+> for transformers 4.57, which dropped the melody and text conditioning
+> (`keep_conditioning_on_first_step` in backends/musicgen.py). Not tested here: the LoRA path (no
+> adapter on this machine) and the Colab notebook.
 
 ## API
 

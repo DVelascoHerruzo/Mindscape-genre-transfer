@@ -36,6 +36,10 @@
     route: 'hf',         // where ACE-Step and MusicGen run: hf (public Hugging Face Spaces) | server (our GPU server)
   };
   try { state.route = localStorage.getItem(ROUTE_STORE) || (window.MSServer.url ? 'server' : 'hf'); } catch (e) { /* private mode */ }
+  if (window.MSServer.linked) { // a ?server= link means "use this server"
+    state.route = 'server';
+    try { localStorage.setItem(ROUTE_STORE, 'server'); } catch (e) { /* private mode */ }
+  }
   if (!['hf', 'server'].includes(state.route)) state.route = 'hf';
   let clipCounter = 0;
 
@@ -470,7 +474,7 @@
 
   /* ---------------- takes ---------------- */
   function takeLabel(t) {
-    const short = t.variant === 'hf' ? window.MSHf.spec(t.method).short : method(t.method).short;
+    const short = t.variant === 'hf' || t.base ? window.MSHf.spec(t.method).short : method(t.method).short;
     return `${genre(t.target).label} · ${short}${t.preset ? ' · ' + preset(t.preset).label : ''}`;
   }
 
@@ -570,7 +574,7 @@
     const t0 = performance.now();
     const stage = (label, f) => setBusy(label, f);
     try {
-      let url, blob, where, ext = 'wav';
+      let url, blob, where, ext = 'wav', base = false;
       if (m === 'vae') {
         stage('Loading the VAE', 0);
         if (!c.analysis) {
@@ -603,13 +607,14 @@
         const out = await window.MSServer.transform(c.file, c.file.name, { model: m, target, preset: p, prompt }, (s, f) => stage(s, f));
         blob = out.blob;
         where = 'on ' + window.MSServer.host;
+        base = m === 'ace-step-lora' && !!out.detail && out.detail.adapter === null; // server has no LoRA for this genre
       }
       if (state.clip !== c) return; // the clip changed while running
       url = URL.createObjectURL(blob);
       const key = takeKey(m, target, p, variant);
       const old = state.takes.find((t) => t.key === key);
       if (old) { URL.revokeObjectURL(old.url); state.takes.splice(state.takes.indexOf(old), 1); }
-      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob, kind: 'live', where, ext, seconds: (performance.now() - t0) / 1000 };
+      const take = { key, clipId: c.id, method: m, target, preset: p, variant, base, url, blob, kind: 'live', where, ext, seconds: (performance.now() - t0) / 1000 };
       state.takes.unshift(take);
       state.method = m; state.target = target; state.preset = p;
       state.current = take;

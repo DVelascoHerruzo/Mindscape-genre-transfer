@@ -3,12 +3,15 @@
    The URL and key are kept in localStorage. A deep link can set them:
      index.html?server=https://xyz.trycloudflare.com#key=SECRET
    The key is read from the fragment (never sent to GitHub Pages) and removed from the address bar.
+   Opening such a link also switches ACE-Step and MusicGen to this server (app.js reads `linked`), e.g.
+     index.html?server=http://localhost:8000   to use this computer's GPU (server/start_local.ps1 opens it).
 */
 (function () {
   'use strict';
 
   const STORE = 'mindscape.server';
   let url = '', key = '', health = null, status = 'off'; // off | checking | online | error
+  let linked = false; // set by a ?server= link
   const listeners = new Set();
 
   function emit() { listeners.forEach((fn) => fn({ url, key, health, status })); }
@@ -31,7 +34,7 @@
     } catch (e) { /* ignore */ }
     const params = new URLSearchParams(location.search);
     const hash = new URLSearchParams(location.hash.replace(/^#/, '').split('&').filter((p) => p.startsWith('key=')).join('&'));
-    if (params.get('server')) url = normalise(params.get('server'));
+    if (params.get('server')) { url = normalise(params.get('server')); linked = true; }
     if (hash.get('key')) key = hash.get('key');
     if (params.get('server') || hash.get('key')) {
       params.delete('server');
@@ -110,7 +113,7 @@
       else onProgress(job.stage || 'Running', job.progress || 0, job);
       if (job.status === 'done') {
         const audio = await (await call('/jobs/' + id + '/audio')).blob();
-        return { blob: audio, seconds: job.seconds, params: job.params };
+        return { blob: audio, seconds: job.seconds, params: job.params, detail: job.detail || null };
       }
     }
   }
@@ -122,6 +125,7 @@
     get key() { return key; },
     get health() { return health; },
     get status() { return status; },
+    get linked() { return linked; },
     get host() { try { return new URL(url).host; } catch (e) { return url; } },
     check, connect, disconnect, modelReady, transform,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

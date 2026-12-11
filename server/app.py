@@ -26,6 +26,13 @@ import time
 import traceback
 from pathlib import Path
 
+try:  # use the operating system's certificate store for model downloads (needed behind TLS-inspecting networks)
+    import truststore
+
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 import yaml
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -115,7 +122,7 @@ TASKS = queue.Queue()
 
 def public(job):
     out = {k: job[k] for k in ("id", "status", "stage", "progress", "params") if k in job}
-    for k in ("error", "seconds"):
+    for k in ("error", "seconds", "detail"):
         if job.get(k) is not None:
             out[k] = job[k]
     if job["status"] == "queued":
@@ -140,10 +147,13 @@ def worker():
             job["stage"], job["progress"] = stage, max(0.0, min(1.0, float(fraction)))
 
         p = job["params"]
+        backend = BACKENDS[p["model"]]
+        backend.detail_last = None  # what this job used (e.g. the LoRA adapter), if the backend reports it
         try:
-            out = BACKENDS[p["model"]].transform(job["input"], job["dir"], p["target"], p["strength"], p["preset"],
-                                                 p.get("prompt"), p.get("seed"), progress)
-            job.update(output=Path(out), status="done", stage="Done", progress=1.0, seconds=round(time.time() - started, 1))
+            out = backend.transform(job["input"], job["dir"], p["target"], p["strength"], p["preset"],
+                                    p.get("prompt"), p.get("seed"), progress)
+            job.update(output=Path(out), status="done", stage="Done", progress=1.0, seconds=round(time.time() - started, 1),
+                       detail=backend.detail_last)
         except Exception as err:
             traceback.print_exc()
             job.update(status="error", error=str(err) or err.__class__.__name__, stage="Failed")

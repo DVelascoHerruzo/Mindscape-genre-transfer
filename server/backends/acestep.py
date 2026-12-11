@@ -11,7 +11,9 @@ acestep/core/generation/handler/lora_manager.py), checked on 2026-12-10:
 The LM planner is skipped for cover, so it is not initialised unless presets.yaml says init_llm: true.
 LoRA adapters are PEFT folders (adapter_config.json + adapter_model.safetensors), one per target
 genre or one shared adapter; quantisation must stay off when a LoRA is used.
-NOT TESTED on a GPU by the site's author: run server/colab/Mindscape_model_server.ipynb to test it.
+Tested on an RTX 3080 (10 GB) on 2026-12-11 with the turbo DiT and no LoRA: 8-16 s per 30 s clip.
+Two settings matter for a Cover that follows the source: instruction= the cover instruction, and
+cover_noise_strength (presets.yaml) > 0. The LoRA path itself was not tested (no adapter here).
 """
 
 import os
@@ -45,6 +47,7 @@ class AceStepBackend(Backend):
             config_path=self.settings.get("config_path", "acestep-v15-turbo"),
             device="cuda",
             offload_to_cpu=bool(self.settings.get("offload_to_cpu", True)),
+            offload_dit_to_cpu=bool(self.settings.get("offload_dit_to_cpu", False)),  # frees VRAM between jobs
             quantization=None,  # LoRA loading is not supported on quantised models
         )
         if not ok:
@@ -56,6 +59,14 @@ class AceStepBackend(Backend):
                                 lm_model_path=self.settings.get("lm_model_path", "acestep-5Hz-lm-0.6B"),
                                 backend="pt", device="cuda")
         self.api = (GenerationParams, GenerationConfig, generate_music)
+        # GenerationParams.instruction defaults to the text2music instruction whatever task_type says; the
+        # ACE-Step UI sends the cover one for Cover, so do the same. (What makes the output follow the
+        # source's notes is cover_noise_strength, see cover_noise() below.)
+        try:
+            from acestep.constants import TASK_INSTRUCTIONS
+            self.cover_instruction = TASK_INSTRUCTIONS["cover"]
+        except (ImportError, KeyError):
+            self.cover_instruction = "Generate audio semantic tokens based on the given conditions:"
         self.loaded = {}
         lora = self.settings.get("lora") or {}
         self.lora_paths = {k: v for k, v in (lora.get("paths") or {}).items() if v}
@@ -85,13 +96,16 @@ class AceStepBackend(Backend):
     def transform(self, input_path, out_dir, target, strength, preset, prompt, seed, progress):
         GenerationParams, GenerationConfig, generate_music = self.api
         cover = float(self.param(preset, "audio_cover_strength")) if preset else 1.0 - 0.8 * float(strength)
+        noise = self.cover_noise(preset, strength)
         progress("Loading LoRA", 0.05)
         adapter = self._use_lora(target)
         params = GenerationParams(
             task_type="cover",
+            instruction=self.cover_instruction,
             src_audio=str(input_path),
             caption=self.caption(target, prompt),
             audio_cover_strength=cover,
+            cover_noise_strength=noise,
             duration=float(min(self.settings.get("seconds", 30), self.config["limits"]["max_seconds"])),
             inference_steps=int(self.settings.get("inference_steps", 8)),
             shift=float(self.settings.get("shift", 3.0)),
@@ -111,5 +125,28 @@ class AceStepBackend(Backend):
         if not result.success:
             raise RuntimeError(result.error or result.status_message)
         path = Path(result.audios[0]["path"])
-        self.detail_last = {"adapter": adapter, "audio_cover_strength": cover}
+        self.detail_last = {"adapter": adapter, "audio_cover_strength": cover, "cover_noise_strength": noise}
         return path
+
+    def cover_noise(self, preset, strength):
+        """How close to the source the diffusion starts (0 = pure noise, 1 = the source itself).
+
+        With 0, Cover keeps only the source's coarse semantic tokens and the result barely follows the
+        melody, so the presets set it per strength (presets.yaml cover_noise_strength)."""
+        values = self.settings.get("cover_noise_strength", 0.0)
+        if not isinstance(values, dict):
+            return float(values)
+        if preset in values:
+            return float(values[preset])
+        # A numeric strength: interpolate between the presets' points (subtle 0.4 .. bold 1.0 in config.js).
+        points = sorted((float(p["strength"]), float(values[p["id"]]))
+                        for p in self.config.get("presets", []) if p.get("id") in values and "strength" in p)
+        if not points:
+            return 0.0
+        s = float(strength)
+        if s <= points[0][0]:
+            return points[0][1]
+        for (s0, v0), (s1, v1) in zip(points, points[1:]):
+            if s <= s1:
+                return v0 + (v1 - v0) * (s - s0) / (s1 - s0)
+        return points[-1][1]
