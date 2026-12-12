@@ -1,0 +1,13 @@
+# conda env create -f environment.yml   (then: conda activate orchestra)
+name: orchestra
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch=2.14.1   # 2.15 needs macOS 15 for the Mac GPU
+  - librosa
+  - jupyter      # to run music_to_orchestra.ipynb
+  - fluidsynth   # plays MIDI as audio (a program, not a Python package, so it comes from conda)
+  - pip
+  - pip:
+      - -e ".[test]"   # this project, its Python packages (pyproject.toml) and pytest

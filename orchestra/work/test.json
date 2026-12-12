@@ -1,0 +1,30 @@
+{
+ "real": {
+  "tune kept": 1.0,
+  "chord fit": 0.749,
+  "silence": 0.122,
+  "notes/beat": 6.787,
+  "strings": 0.711,
+  "brass": 0.047,
+  "winds": 0.242
+ },
+ "baseline": {
+  "tune kept": 1.0,
+  "chord fit": 0.881,
+  "silence": 0.01,
+  "notes/beat": 4.845,
+  "strings": 0.675,
+  "brass": 0.0,
+  "winds": 0.325
+ },
+ "model": {
+  "tune kept": 0.949,
+  "chord fit": 0.747,
+  "silence": 0.134,
+  "notes/beat": 7.8,
+  "strings": 0.72,
+  "brass": 0.038,
+  "winds": 0.242,
+  "test loss": 0.981
+ }
+}
