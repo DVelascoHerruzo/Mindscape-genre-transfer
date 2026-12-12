@@ -6,6 +6,8 @@
 
 **Live site:** <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/>
 
+**Deliverables:** the written report is [`docs/REPORT.md`](docs/REPORT.md). The presentation is [`presentation/`](presentation/): a PPTX that imports into Canva, with speaker notes. The code is this repository.
+
 ---
 
 ## What this project is
@@ -37,12 +39,14 @@ All share four genres: **classical, jazz, metal and pop** (12 transfer direction
 .
 ├── README.md                       ← you are here
 ├── docs/
+│   ├── REPORT.md                   ← the written report: data, architectures, experiments, embeddings, transfer, evaluation, ethics
 │   ├── CONSTITUTION.md             ← ids, presets, API, schemas and rules shared by site, server and scripts
 │   ├── LITERATURE_REVIEW.md        ← literature review (84 refs) · _Extended (157 refs) · LIT_REVIEW_SUMMARY.md
 │   ├── PLANNING_SUMMARY.md         ← plan v3
 │   └── AGENTS.md                   ← instructions for AI coding assistants
 ├── model/                          ← the Mindscape VAE: data, training, evaluation, transfer (see model/README.md)
 │   └── vae/export_web.py           ← exports the trained VAE to ONNX + vae_meta.json for the site
+├── presentation/                   ← the slide deck (PPTX, imports into Canva) + its generator and speaker notes
 ├── server/                         ← optional FastAPI model server + Colab notebook (see server/README.md)
 ├── scripts/
 │   ├── build_demo.py               ← builds the gallery (MP3s), metrics.json and manifest.json

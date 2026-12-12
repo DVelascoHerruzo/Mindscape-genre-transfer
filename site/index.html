@@ -230,7 +230,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <p>An open latent diffusion transformer (≈2 B-parameter DiT; MIT licence) that works on 48 kHz stereo audio compressed to 64-dimensional latents at 25 Hz, with a flow objective distilled to about 8 sampling steps (turbo). Its <em>Cover</em> task re-renders a source recording from a caption; <code>audio_cover_strength</code> sets how closely it follows the source (1.0 = keep the structure; its documentation suggests 0.2 for style transfer).</p>
         <p>We fine-tune it with <b>LoRA</b>: small low-rank matrices added to the frozen weights (Hu et al., 2022), trained on genre clips so that the caption "jazz" means <em>our</em> jazz. The literature calls LoRA for audio-to-audio transfer promising but unproven, which is why we measure it.</p>
         <dl class="facts">
-          <div><dt>Strength presets</dt><dd>audio_cover_strength 0.6 / 0.4 / 0.2</dd></div>
+          <div><dt>Strength presets</dt><dd>audio_cover_strength 0.6 / 0.4 / 0.2; on the GPU server also cover_noise_strength 0.4 / 0.3 / 0.2 (how much of the source the generation starts from)</dd></div>
           <div><dt>Adapters</dt><dd>PEFT folders, one per genre or shared; loaded on the server</dd></div>
           <div><dt>In the Studio</dt><dd>on Hugging Face: the public ACE-Step 1.5 Space, base turbo model (no LoRA); on the team's GPU server: with the LoRA when configured</dd></div>
           <div><dt>Data</dt><dd>the diffusion track uses GTZAN audio (<code>model/README.md</code>)</dd></div>
@@ -320,7 +320,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <ul class="ticks">
           <li><b>MusicGen</b> moves furthest toward the target genre on the gallery set while keeping about as many notes as the others: it re-composes around the melody.</li>
           <li><b>The VAE</b> keeps notes at a similar level and moves toward the target less than MusicGen; its sound is limited by the Griffin-Lim vocoder and by training on synthesised audio.</li>
-          <li><b>ACE-Step + LoRA</b> keeps slightly more notes than the others but moves least toward the target at the settings the team used (not stored with the files). Its documented way to push further is a lower <code>audio_cover_strength</code>, which we have not measured yet.</li>
+          <li><b>ACE-Step + LoRA</b> keeps slightly more notes than the others but moves least toward the target at the settings the team used (not stored with the files). On our GPU we found the setting that decides the trade-off: <code>cover_noise_strength</code>, which defaults to 0 (start from noise; notes kept ≈ 0.05). Lowering it from 0.5 to 0.2 took notes kept from 0.78 to 0.28 and the CLAP score from 0.20 to 0.40 (mean of 4 directions, one seed, no LoRA). The server presets use 0.4 / 0.3 / 0.2.</li>
           <li>Each direction has one clip, the CLAP judge is zero-shot, and nobody has listened blind yet: a listening test is the next step.</li>
         </ul>
       </div>

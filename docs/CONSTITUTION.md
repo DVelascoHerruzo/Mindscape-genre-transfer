@@ -186,11 +186,11 @@ ACE-Step and MusicGen can also run with no server of ours: the page loads the of
 
 | Brief item | Where it is answered |
 |---|---|
-| Literature review (techniques, architectures, tools) | `docs/LITERATURE_REVIEW.md`; site → About |
-| Data collection & preprocessing | `model/README.md` (Data), `model/vae/prepare.py`; site → Models |
-| Explore / choose / design / train architectures, hyperparameters | `model/` (VAE: β sweep, pair rate, 6k vs 18k steps), ACE-Step LoRA (team notebooks); site → Models |
-| Extract style embeddings | VAE style encoder `z_s` (per-genre centroids and examples), CLAP embeddings as an independent judge; site → Studio style map, Models |
-| Transfer mechanism | VAE `z_s` interpolation; ACE-Step *Cover* + LoRA; MusicGen melody conditioning; site → Studio |
-| Evaluation | `model/README.md`, `site/demo/metrics.json`; site → Results |
-| Ethics | §5; site → About |
-| Deliverables: document · code · presentation | `docs/` · this repo · the site (deep links such as `#compare`, `#results`) |
+| Literature review (techniques, architectures, tools) | `docs/LITERATURE_REVIEW.md`, `docs/REPORT.md` §2; site → About |
+| Data collection & preprocessing | `docs/REPORT.md` §3, `model/README.md` (Data), `model/vae/prepare.py`; site → Models |
+| Explore / choose / design / train architectures, hyperparameters | `docs/REPORT.md` §4–5, `model/` (VAE: β sweep, pair rate, 6k vs 18k steps), ACE-Step LoRA (team notebooks), ACE-Step Cover sweep (REPORT App. A); site → Models |
+| Extract style embeddings | `docs/REPORT.md` §6: VAE style encoder `z_s` (per-genre centroids and examples), CLAP embeddings as an independent judge; site → Studio style map, Models |
+| Transfer mechanism | `docs/REPORT.md` §7: VAE `z_s` interpolation; ACE-Step *Cover* + LoRA; MusicGen melody conditioning; site → Studio |
+| Evaluation | `docs/REPORT.md` §8, `model/README.md`, `site/demo/metrics.json`; site → Results |
+| Ethics | §5, `docs/REPORT.md` §10; site → About |
+| Deliverables: document · code · presentation | `docs/REPORT.md` (the written document) · this repo · `presentation/` (PPTX for Canva or PowerPoint, with speaker notes) and the site (deep links such as `#compare`, `#results`) |
