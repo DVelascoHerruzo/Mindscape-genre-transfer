@@ -37,3 +37,9 @@ desktop.ini
 # Presentation build tools and Office lock files
 node_modules/
 ~$*
+
+# The presentation lives in Canva and on each person's machine, not in git
+presentation/
+*.pptx
+*.ppt
+*.key

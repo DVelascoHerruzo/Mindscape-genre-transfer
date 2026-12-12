@@ -51,7 +51,7 @@ window.MS_CONFIG = {
   "methods": [
     {
       "id": "vae",
-      "label": "Mindscape VAE",
+      "label": "VAE",
       "short": "VAE",
       "kind": "model",
       "tagline": "Our content/style VAE, trained from scratch",

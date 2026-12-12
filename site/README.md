@@ -20,7 +20,7 @@ If downloads stall locally (on our Windows test machine, `python -m http.server`
 
 | Method | Runs | How |
 |---|---|---|
-| **Mindscape VAE** | in the browser, on any upload | `js/vae/`: a Web Worker runs `models/vae/encoder.onnx` and `decoder.onnx` with ONNX Runtime Web 1.31.1 (jsDelivr, WASM). The mel spectrogram, windowing and Griffin-Lim are ported from `model/vae/` and checked against PyTorch (`scripts/parity/`). The first run downloads 32 MB; a 30 s clip takes ≈ 1 s to analyse and ≈ 5–14 s to render (24 or 64 Griffin-Lim iterations) |
+| **VAE** | in the browser, on any upload | `js/vae/`: a Web Worker runs `models/vae/encoder.onnx` and `decoder.onnx` with ONNX Runtime Web 1.31.1 (jsDelivr, WASM). The mel spectrogram, windowing and Griffin-Lim are ported from `model/vae/` and checked against PyTorch (`scripts/parity/`). The first run downloads 32 MB; a 30 s clip takes ≈ 1 s to analyse and ≈ 5–14 s to render (24 or 64 Griffin-Lim iterations) |
 | **ACE-Step 1.5 + LoRA** | on any upload: its public Hugging Face Space (default), or a GPU model server you connect | `js/hf.js` → the `ACE-Music/Ace-Step-v1.5` Space (Cover task, **base model, no LoRA**), or `js/server.js` → `server/` (FastAPI, with the LoRA). Demo clips also have the pre-rendered gallery |
 | **MusicGen-Melody** | on any upload: its public Hugging Face Space (default), or a GPU model server you connect | `js/hf.js` → the `facebook/MusicGen` Space (stereo-melody, first 15 s, fixed guidance), or `js/server.js` → `server/` (every strength preset) |
 | *MIDI baseline* | in the browser | `js/midi/`: Basic Pitch transcription → analysis → genre recipe (+ Magenta at Bold) → soundfont render (see below) |

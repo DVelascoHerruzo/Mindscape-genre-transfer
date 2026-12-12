@@ -38,7 +38,7 @@ That makes 12 directions (source → target, source ≠ target). The VAE checkpo
 
 | id | Label | What it is | Runs where | Licence |
 |---|---|---|---|---|
-| `vae` | Mindscape VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **In the browser** (ONNX), server, gallery | our code; BigVGAN MIT |
+| `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **In the browser** (ONNX), server, gallery | our code; BigVGAN MIT |
 | `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | Hugging Face Space (base model, no LoRA), GPU server, gallery | MIT |
 | `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | Hugging Face Space (stereo-melody, 15 s, fixed guidance), GPU server, gallery | code MIT, **weights CC BY-NC 4.0** |
 | `midi` | MIDI baseline | Basic Pitch transcription → re-arrangement (+ Magenta at Bold) → soundfont render. **Pretrained parts only, not trained by us** | In the browser | Apache-2.0 parts, soundfont CC BY 3.0 |
@@ -193,4 +193,4 @@ ACE-Step and MusicGen can also run with no server of ours: the page loads the of
 | Transfer mechanism | `docs/REPORT.md` §7: VAE `z_s` interpolation; ACE-Step *Cover* + LoRA; MusicGen melody conditioning; site → Studio |
 | Evaluation | `docs/REPORT.md` §8, `model/README.md`, `site/demo/metrics.json`; site → Results |
 | Ethics | §5, `docs/REPORT.md` §10; site → About |
-| Deliverables: document · code · presentation | `docs/REPORT.md` (the written document) · this repo · `presentation/` (PPTX for Canva or PowerPoint, with speaker notes) and the site (deep links such as `#compare`, `#results`) |
+| Deliverables: document · code · presentation | `docs/REPORT.md` (the written document) · this repo · the presentation (in the team's Canva; not in git) and the site (deep links such as `#compare`, `#results`) |

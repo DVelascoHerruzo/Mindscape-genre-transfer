@@ -1,7 +1,0 @@
-{
-  "name": "mindscape-presentation",
-  "private": true,
-  "description": "Builds Mindscape_presentation.pptx (for PowerPoint or Canva import) and SPEAKER_NOTES.md",
-  "scripts": { "build": "node build_deck.js" },
-  "dependencies": { "pptxgenjs": "^4.0.1", "qrcode": "^1.5.4" }
-}

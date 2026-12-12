@@ -1,4 +1,4 @@
-"""The Mindscape VAE (model/vae) behind the adapter contract.
+"""The VAE (model/vae) behind the adapter contract.
 
 Same steps as `python -m vae.transfer`: trim and level, log-mel, Bundle.transfer toward one real
 training piece's style (the genre's medoid example, as on the website), then BigVGAN if it has been

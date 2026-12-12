@@ -2,7 +2,7 @@
 
 **Project report** · Advanced AI · Group Project II, *Exploring Style Transfer in Music Generation* · IE University · December 2026
 
-Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code: this repository · Presentation: [`presentation/`](../presentation/)
+Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code: this repository · Presentation: the team's Canva deck
 
 > **Before submitting, the team fills in three things** (search for "To complete"): the authors and contributions (§13), and the ACE-Step LoRA training data and settings (§3.2, §5.5). They are not stored with the files this report was written from, and the report does not guess them.
 
@@ -12,7 +12,7 @@ Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code
 
 We built a system that moves a piece of music into another genre (classical, jazz, metal or pop) while keeping its melody and structure. We built it three ways and compared them on the same inputs:
 
-1. **Mindscape VAE**, a content/style variational autoencoder on log-mel spectrograms that we designed and trained from scratch (8.05 M parameters). It runs in the browser.
+1. **VAE**, a content/style variational autoencoder on log-mel spectrograms that we designed and trained from scratch (8.05 M parameters). It runs in the browser.
 2. **ACE-Step 1.5**, an open latent diffusion transformer, used through its *Cover* task and fine-tuned by the team with genre LoRA adapters.
 3. **MusicGen-Melody**, an autoregressive transformer that re-plays the input's chromagram in the genre a text prompt asks for.
 
@@ -67,7 +67,7 @@ This gives the central trade-off of the project: **the stronger the change, the 
 
 The brief's roadmap applies to each of the three models, so every section covers them in turn.
 
-| Brief roadmap item | Mindscape VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
+| Brief roadmap item | VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
 |---|---|---|---|
 | Collect and preprocess a MIDI/audio dataset | §3.1 | §3.2 | §3.3 (pretrained; preprocessing of the input) |
 | Explore and evaluate architectures; choose or design one | §4.2 (designed by us) | §4.3 (selected) | §4.4 (comparison) |
@@ -83,11 +83,11 @@ Shared by all three:
 - the judges and metrics: §5.3, §6.4 and §8.1;
 - the system: §9;
 - ethical considerations: §10;
-- the deliverables: this report, this repository, and [`presentation/`](../presentation/) together with the live site.
+- the deliverables: this report, this repository, and the presentation (in the team's Canva), together with the live site.
 
 ### 1.4 Three models, three families from the course
 
-| | Mindscape VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
+| | VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
 |---|---|---|---|
 | Family (course notebooks) | Variational autoencoder (sessions 10–11) | Latent diffusion (session 23); fine-tuning a pretrained model (sessions 4 and 23) | Autoregressive transformer, a GPT (sessions 17 and 21) |
 | What we did | Designed and trained it from scratch | Fine-tuned it with LoRA; measured its Cover settings | Used it as released; chose the conditioning and guidance; fixed a library bug |
@@ -129,7 +129,7 @@ Each model needs different data:
 
 All three are compared on the same real recordings (§3.4).
 
-### 3.1 Mindscape VAE: training data (MIDI)
+### 3.1 VAE: training data (MIDI)
 
 The first three sources are those suggested in the course brief; jazz was added from the Lakh MIDI dataset.
 
@@ -209,7 +209,7 @@ One clip per direction is enough to illustrate but not to test significance; we 
 | Autoregressive codec-token transformer | **MusicGen-Melody** (Copet et al., 2023) | **Chosen as the comparison**: it conditions on the input's melody (chromagram), a different transfer principle from Cover (§4.4) |
 | Symbolic (MIDI) pipeline | Transcription → re-arrangement → synthesis | **Kept as a baseline** (§4.5): it changes composition fully but loses the original sound |
 
-### 4.2 Mindscape VAE (designed and trained by us)
+### 4.2 VAE (designed and trained by us)
 
 ```
                ┌─► content encoder ─► z_c (32 numbers every ~46 ms) ─┐
@@ -419,7 +419,7 @@ The brief asks for "a method to extract style embeddings from music samples". Ea
 - **ACE-Step and MusicGen** take style from a text embedding of the genre caption. In ACE-Step, LoRA weights trained on audio also reshape what that caption means (§6.2, §6.3).
 - **A fourth embedding, CLAP,** judges all three. It is deliberately kept apart from the models (§6.4).
 
-### 6.1 Mindscape VAE: the style code `z_s` (the embedding we transfer with)
+### 6.1 VAE: the style code `z_s` (the embedding we transfer with)
 
 - **What it is.** 32 numbers per ~3 s window, from the style encoder's time-pooled features (§4.2). A clip's style is the mean over its windows.
 - **How genre enters it.** A linear genre classifier on `z_s` (loss weight γ) organises the space by genre during training. The checkpoint stores, per genre, the **centroid** of training styles and **8 example styles** from real training pieces, including the medoid ("most typical piece").
@@ -504,7 +504,7 @@ Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.js
 | | Notes kept (chroma) | Sounds like target (CLAP) | Harmonic mean (mean per output) |
 |---|--:|--:|--:|
 | Unchanged source (floor) | 1.00 | 0.08 | 0.12 |
-| Mindscape VAE | 0.45 | 0.27 | 0.30 |
+| VAE | 0.45 | 0.27 | 0.30 |
 | ACE-Step 1.5 + LoRA (team settings) | 0.48 | 0.19 | 0.23 |
 | **MusicGen-Melody** | 0.46 | **0.47** | **0.43** |
 | Real clip of the target genre (ceiling for style) | 0.07 | 0.76 | 0.13 |
@@ -580,7 +580,6 @@ GitHub Pages (static site/)                                  Model server (serve
 | `scripts/` | `build_demo.py` (gallery and metrics), `check_site.py` (consistency checks), `parity/` (JS vs PyTorch) |
 | `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, MIDI pipeline, Hugging Face and server clients) |
 | `docs/` | This report, the literature reviews, the plan, the constitution |
-| `presentation/` | The slide deck and the script that builds it |
 
 ### 9.3 Quality and reproducibility
 

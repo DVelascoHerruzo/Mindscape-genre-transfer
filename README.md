@@ -6,7 +6,7 @@
 
 **Live site:** <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/>
 
-**Deliverables:** the written report is [`docs/REPORT.md`](docs/REPORT.md). The presentation is [`presentation/`](presentation/): a PPTX that imports into Canva, with speaker notes. The code is this repository.
+**Deliverables:** the written report is [`docs/REPORT.md`](docs/REPORT.md). The presentation is kept in the team's Canva, not in this repository. The code is this repository.
 
 ---
 
@@ -16,7 +16,7 @@ Our answer to the brief: a system that moves the style of one genre onto a piece
 
 | Model | What it is | Where it runs |
 |---|---|---|
-| **Mindscape VAE** (ours) | A content/style variational autoencoder on log-mel spectrograms, trained from scratch (8.05 M parameters). Transfer moves the style code toward a target genre: `z_s' = (1 − s)·z_s + s·target` | **In your browser** (ONNX Runtime Web + Griffin-Lim), or on the server |
+| **VAE** (ours) | A content/style variational autoencoder on log-mel spectrograms, trained from scratch (8.05 M parameters). Transfer moves the style code toward a target genre: `z_s' = (1 − s)·z_s + s·target` | **In your browser** (ONNX Runtime Web + Griffin-Lim), or on the server |
 | **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned with genre LoRA adapters, using its *Cover* task | Its public Hugging Face Space (base model, no LoRA), the GPU server (with the LoRA), or the pre-rendered gallery |
 | **MusicGen-Melody** | An autoregressive transformer conditioned on a text prompt and the upload's chromagram | Meta's public Hugging Face Space (15 s, fixed guidance), the GPU server, or the pre-rendered gallery |
 | *MIDI baseline* | Basic Pitch transcription → genre arranger with Magenta parts → soundfont (pretrained parts, not trained by us) | In your browser |
@@ -44,9 +44,8 @@ All share four genres: **classical, jazz, metal and pop** (12 transfer direction
 │   ├── LITERATURE_REVIEW.md        ← literature review (84 refs) · _Extended (157 refs) · LIT_REVIEW_SUMMARY.md
 │   ├── PLANNING_SUMMARY.md         ← plan v3
 │   └── AGENTS.md                   ← instructions for AI coding assistants
-├── model/                          ← the Mindscape VAE: data, training, evaluation, transfer (see model/README.md)
+├── model/                          ← the VAE: data, training, evaluation, transfer (see model/README.md)
 │   └── vae/export_web.py           ← exports the trained VAE to ONNX + vae_meta.json for the site
-├── presentation/                   ← the slide deck (PPTX, imports into Canva) + its generator and speaker notes
 ├── server/                         ← optional FastAPI model server + Colab notebook (see server/README.md)
 ├── scripts/
 │   ├── build_demo.py               ← builds the gallery (MP3s), metrics.json and manifest.json

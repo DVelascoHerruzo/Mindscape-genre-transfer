@@ -1,4 +1,4 @@
-/* Web Worker: the Mindscape VAE in the browser (classic worker).
+/* Web Worker: the VAE in the browser (classic worker).
    ONNX Runtime Web (pinned) runs encoder.onnx / decoder.onnx; dsp.js + vae-core.js do the rest.
 
    in:  {type:'init'} · {type:'analyse', id, samples} · {type:'render', id, target, strength, example, iterations}
