@@ -16,7 +16,7 @@ const QRCode = require('qrcode');
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..');
 const ASSETS = path.join(HERE, 'assets');
-const OUT = path.join(HERE, 'Mindscape_presentation.pptx');
+const OUT = process.env.DECK_OUT || path.join(HERE, 'Mindscape_presentation.pptx'); // DECK_OUT: build elsewhere, e.g. while the deck is open in PowerPoint
 const SITE_URL = 'https://dvelascoherruzo.github.io/Mindscape-genre-transfer/';
 const metrics = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/demo/metrics.json'), 'utf8'));
 
@@ -118,6 +118,9 @@ function chip(s, x, y, text, color, w) { // pill with a coloured dot, as on the 
   T(s, text, { x: x + 0.42, y, w: w - 0.5, h: 0.42, fontSize: 14, valign: 'middle' });
 }
 const r2 = (v) => v.toFixed(2);
+function courseTag(s, text) { // which course notebook a slide builds on, right-aligned on the kicker line
+  T(s, text, { x: W - MX - 4.6, y: 0.42, w: 4.6, h: 0.32, fontFace: MONO, fontSize: 11, color: C.accent, charSpacing: 1.5, align: 'right', valign: 'middle' });
+}
 
 // 1 · Cover -----------------------------------------------------------------------------------
 {
@@ -247,13 +250,60 @@ const r2 = (v) => v.toFixed(2);
   });
 }
 
-// 5 · Data ------------------------------------------------------------------------------------
+// 5 · Three models, three families ------------------------------------------------------------
 {
-  const s = slideOf('data', 'MS_CONTENT', 'Our model', '04 · DATA', 'Data: MIDI to train, recordings to test',
+  const s = slideOf('fam', 'MS_CONTENT', 'Introduction', '04 · THREE MODELS', 'Three models, three families from the course',
+    'From the literature we took one model from each family of generative model we studied in this course. ' +
+    'Our own model is a variational autoencoder, built from the same pieces as the Fashion-MNIST VAE of sessions 10 and 11. We designed it and trained it from scratch. ' +
+    'ACE-Step is a latent diffusion model, like the Stable Diffusion pipeline of session 23. We did not train it from scratch: the team fine-tuned it with LoRA, the fine-tuning route that notebook ends on, and we measured its settings. ' +
+    'MusicGen is an autoregressive transformer: a GPT like the one we built in sessions 17 and 21, except that its tokens are pieces of audio instead of words. We use it as released. ' +
+    'Each model keeps the piece in a different way, keeps the style in a different place, and has a different strength control. The next slides take them one at a time.');
+  const gap = 0.3, cw3 = (CW - 2 * gap) / 3, y = 1.95, ch = 4.85;
+  const cols = [
+    ['Mindscape VAE', C.vae, 'VARIATIONAL AUTOENCODER', 'Course: sessions 10–11', [
+      ['WHAT WE DID', 'Designed it and trained it from scratch'],
+      ['KEEPS THE PIECE WITH', 'The content code z_c'],
+      ['STYLE LIVES IN', 'The style code z_s, taken from audio'],
+      ['STRENGTH', 'Style mix s = 0.4 / 0.7 / 1.0'],
+    ]],
+    ['ACE-Step 1.5 + LoRA', C.ace, 'LATENT DIFFUSION', 'Course: sessions 4 and 23', [
+      ['WHAT WE DID', 'LoRA fine-tune; measured its settings'],
+      ['KEEPS THE PIECE WITH', 'Starts from a noised copy of the clip'],
+      ['STYLE LIVES IN', 'The genre caption + the LoRA weights'],
+      ['STRENGTH', 'cover_noise 0.4 / 0.3 / 0.2'],
+    ]],
+    ['MusicGen-Melody', C.mg, 'AUTOREGRESSIVE TRANSFORMER', 'Course: sessions 17 and 21', [
+      ['WHAT WE DID', 'Used it as released; fixed a library bug'],
+      ['KEEPS THE PIECE WITH', 'The clip\'s chromagram (its melody)'],
+      ['STYLE LIVES IN', 'The genre caption'],
+      ['STRENGTH', 'Classifier-free guidance 2.0 / 3.0 / 4.5'],
+    ]],
+  ];
+  cols.forEach(([t, c, fam, sess, rows], i) => {
+    const x = MX + i * (cw3 + gap);
+    card(s, x, y, cw3, ch);
+    dot(s, x + 0.36, y + 0.42, 0.2, c, { line: { color: c, width: 0.5 } });
+    T(s, t, { x: x + 0.6, y: y + 0.22, w: cw3 - 0.8, h: 0.42, fontSize: 20, bold: true, valign: 'middle' });
+    label(s, fam, x + 0.3, y + 0.76, cw3 - 0.5, { color: C.text2 });
+    T(s, sess, { x: x + 0.3, y: y + 1.04, w: cw3 - 0.5, h: 0.3, fontSize: 13, color: C.accent });
+    seg(s, x + 0.3, y + 1.45, x + cw3 - 0.3, y + 1.45, { color: C.line, width: 0.75 });
+    rows.forEach(([k, v], j) => {
+      const yy = y + 1.6 + j * 0.8;
+      label(s, k, x + 0.3, yy, cw3 - 0.5);
+      T(s, v, { x: x + 0.3, y: yy + 0.27, w: cw3 - 0.5, h: 0.48, fontSize: 14, fontFace: k === 'STRENGTH' && i === 1 ? MONO : FONT });
+    });
+  });
+}
+
+// 6 · Data ------------------------------------------------------------------------------------
+{
+  const s = slideOf('data', 'MS_CONTENT', 'Data', '05 · DATA', 'Data: MIDI to train, recordings to test',
     'For our own model we needed lots of labelled music per genre. We used the MIDI sources suggested in the brief, MusicNet for classical, the Kaggle pop set and the metal MIDI site, and added jazz from the Lakh MIDI dataset. ' +
     'MIDI lets us do something recordings cannot: re-play the same notes on another genre\'s instruments. That gives us training pairs and reference answers. ' +
     'The pipeline removes duplicates, splits by piece so validation and test are truly unseen music, simplifies the MIDI, renders everything with one synthesiser, augments the training split and computes log-mel spectrograms with the vocoder\'s exact settings. ' +
-    'In total 569 unique pieces and about 13 hours of training audio. The catch: it is all synthesised. So for the comparison between models we use real recordings from GTZAN: one 29-second clip per genre, plus a real reference clip of each genre.');
+    'In total 569 unique pieces and about 13 hours of training audio. The catch: it is all synthesised. ' +
+    'The other two models arrive pretrained. ACE-Step was pretrained by its authors, and the team trained its LoRA adapters on real GTZAN recordings. MusicGen was trained by Meta on about 20,000 hours of licensed music, and we use it as released. ' +
+    'For the comparison between models we use real recordings from GTZAN: one 29-second clip per genre, plus a real reference clip of each genre.');
   const steps = ['Download & de-duplicate', 'Split by piece', 'Simplify the MIDI', 'Render with one synth', 'Augment & make pairs', 'Log-mel, 128 bands'];
   const bw = (CW - 5 * 0.28) / 6, y0 = 1.95;
   steps.forEach((t, i) => {
@@ -280,11 +330,11 @@ const r2 = (v) => v.toFixed(2);
   });
   const x = MX + tw + 0.45, w = CW - tw - 0.45;
   card(s, x, 3.3, w, 2.5);
-  label(s, 'REAL RECORDINGS (GTZAN)', x + 0.25, 3.5, w - 0.4);
+  label(s, 'THE OTHER TWO MODELS · TEST SET', x + 0.25, 3.5, w - 0.4);
   T(s, [
-    { text: 'LoRA training for ACE-Step', options: { bullet: true, breakLine: true } },
-    { text: '4 source clips × 3 targets for the model comparison', options: { bullet: true, breakLine: true } },
-    { text: '4 real target-genre clips as the ceiling', options: { bullet: true } },
+    { text: 'ACE-Step: pretrained; LoRA trained on GTZAN clips', options: { bullet: true, breakLine: true } },
+    { text: 'MusicGen: pretrained by Meta on ≈20,000 h of licensed music', options: { bullet: true, breakLine: true } },
+    { text: 'Test: 4 GTZAN clips × 3 targets + 4 real target clips', options: { bullet: true } },
   ], { x: x + 0.25, y: 3.9, w: w - 0.45, h: 1.8, fontSize: 14, color: C.text2, paraSpaceAfter: 6 });
   T(s, [
     { text: '569', options: { bold: true, color: C.text } }, { text: ' unique pieces · ', options: { color: C.text2 } },
@@ -293,13 +343,15 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'All MIDI audio is synthesised; the pop, metal and jazz MIDI are arrangements of copyrighted songs and are never published.', { x: MX, y: 6.5, w: CW, h: 0.28, fontSize: 11, color: C.text3 });
 }
 
-// 6 · The VAE ---------------------------------------------------------------------------------
+// 7 · The VAE ---------------------------------------------------------------------------------
 {
-  const s = slideOf('vae', 'MS_CONTENT', 'Our model', '05 · OUR MODEL', 'A content/style VAE, trained from scratch',
+  const s = slideOf('vae', 'MS_CONTENT', 'Mindscape VAE', '06 · MINDSCAPE VAE', 'A content/style VAE, trained from scratch',
     'This is the model we designed. It works on log-mel spectrograms and splits a clip into two codes. ' +
     'The content code is what is played: 32 numbers about every 46 milliseconds. The style code is how it sounds: 32 numbers for the whole window. ' +
     'Three choices force that split. The content encoder cannot carry tone colour, because we remove each frequency band\'s average and normalise. The style encoder cannot carry timing, because it pools over the whole window. And the decoder only gets tone colour back through the style code, using FiLM layers. ' +
-    'Transfer is then simple: keep the content, move the style toward a real piece of the target genre by the strength s, and decode. 8 million parameters, trained in minutes per run.');
+    'Transfer is then simple: keep the content, move the style toward a real piece of the target genre by the strength s, and decode. 8 million parameters, trained in minutes per run. ' +
+    'The building blocks are the ones from our Fashion-MNIST VAE in sessions 10 and 11: a convolutional encoder that outputs a mean and a variance, the reparameterisation trick, and a reconstruction loss plus the KL term. We use them twice, once for each code.');
+  courseTag(s, 'COURSE · SESSIONS 10–11');
   const y0 = 2.0, bh = 0.78;
   const box = (x, y, w, t, sub, color = C.text) => {
     card(s, x, y, w, bh, C.card2);
@@ -340,9 +392,9 @@ const r2 = (v) => v.toFixed(2);
   });
 }
 
-// 7 · Experiments -----------------------------------------------------------------------------
+// 8 · Experiments -----------------------------------------------------------------------------
 {
-  const s = slideOf('exp', 'MS_CONTENT', 'Our model', '06 · TRAINING EXPERIMENTS', 'Experiments: training pairs made the difference',
+  const s = slideOf('exp', 'MS_CONTENT', 'Mindscape VAE', '07 · VAE EXPERIMENTS', 'Experiments: training pairs made the difference',
     'We developed the VAE on two genres first, classical and pop, and wrote every decision rule down before scoring, so we could not fool ourselves. ' +
     'The chart shows the hardest direction, pop to classical, measured by an independent genre judge. Plain reconstruction, version 1, barely moved: 0.07. ' +
     'We diagnosed why: classical needs two changes at once, removing the drums and swapping the instruments. Either one alone does almost nothing. ' +
@@ -382,38 +434,9 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'Rules fixed before scoring · test split scored once · 95% bootstrap intervals', { x, y: 6.0, w, h: 0.5, fontSize: 11, color: C.text3 });
 }
 
-// 8 · Style embeddings ------------------------------------------------------------------------
-{
-  const s = slideOf('style', 'MS_CONTENT', 'Our model', '07 · STYLE EMBEDDINGS', 'Style embeddings we can see and move',
-    'The brief asks for a way to extract style embeddings. Ours is the VAE\'s style code: 32 numbers that describe how a clip sounds. ' +
-    'For each genre we store the average style and the styles of eight real training pieces. On the right is what the website shows live: the style space projected to two dimensions. ' +
-    'The white ring is your clip, a classical piece here. The blue dot is where the transfer moves it, toward the jazz pieces. ' +
-    'To judge results without grading our own homework, we use a second, independent embedding: CLAP, a model trained on audio and text that none of our models has seen. ' +
-    'It names the right genre for 7 of our 8 real demo clips. Our VAE\'s own classifier only gets 2 of 8 on real recordings, because it was trained on synthesised audio, so we show it as a look inside the model, not a verdict.');
-  const ih = 4.75, iw = ih * 816 / 908, ix = W - MX - iw;
-  s.addImage({ path: path.join(ASSETS, 'stylemap.png'), x: ix, y: 1.92, w: iw, h: ih, altText: 'Style space of the VAE: genre clusters for classical, jazz, metal and pop; a classical clip moving toward the jazz pieces after transfer.', objectName: 'style-map' });
-  const w = ix - MX - 0.5;
-  const blocks = [
-    ['THE VAE\'S STYLE CODE  z_s', '32 numbers per window. Per genre: the average and 8 real pieces\' styles. Transfer slides along this space.', C.vae],
-    ['SHOWN LIVE IN THE STUDIO', '2-D projection (PCA): your clip, where the transfer moves it, and the target genre\'s pieces.', C.text],
-    ['JUDGED BY A SECOND EMBEDDING', 'CLAP, an audio–text model none of our models saw, scores "sounds like the target genre".', C.accent],
-  ];
-  blocks.forEach(([k, b, c], i) => {
-    const y = 1.95 + i * 1.12;
-    dot(s, MX + 0.09, y + 0.14, 0.16, c, { line: { color: c, width: 0.5 } });
-    label(s, k, MX + 0.35, y, w - 0.35, { color: C.text2 });
-    T(s, b, { x: MX + 0.35, y: y + 0.36, w: w - 0.35, h: 0.66, fontSize: 15, color: C.text });
-  });
-  const sy = 5.45;
-  T(s, '7 / 8', { x: MX, y: sy, w: 2.2, h: 0.75, fontSize: 40, bold: true, color: C.accent });
-  T(s, 'real clips right: CLAP (independent judge)', { x: MX, y: sy + 0.78, w: 2.9, h: 0.5, fontSize: 12, color: C.text2 });
-  T(s, '2 / 8', { x: MX + 3.4, y: sy, w: 2.2, h: 0.75, fontSize: 40, bold: true, color: C.text2 });
-  T(s, 'real clips right: the VAE\'s own classifier', { x: MX + 3.4, y: sy + 0.78, w: 2.9, h: 0.5, fontSize: 12, color: C.text2 });
-}
-
 // 9 · VAE results -----------------------------------------------------------------------------
 {
-  const s = slideOf('vaeres', 'MS_CONTENT', 'Our model', '08 · VAE RESULTS', 'The VAE closes most of the gap on unseen music',
+  const s = slideOf('vaeres', 'MS_CONTENT', 'Mindscape VAE', '08 · VAE RESULTS', 'The VAE closes most of the gap on unseen music',
     'Here is the four-genre VAE on the test split, scored once at the end. The score is the harmonic mean of "sounds like the target" and "notes kept", averaged over all twelve directions, so a model only scores well if it does both. ' +
     'The unchanged input scores 0.14; a simple equaliser that copies the target\'s tone colour, 0.21. Our VAE reaches 0.35 after 6,000 steps and 0.37 after 18,000. The references, the same notes played on real line-ups of the target genre, score 0.47. ' +
     'So the VAE closes about 70 percent of the gap. Two honest caveats: going toward classical fails under the first judge, because the decoder blurs the sound and the judge hears blur as not classical; a second, blur-robust judge confirms it does reach classical. And all of this is synthesised audio: on real recordings it moves less, as the next comparison shows.');
@@ -442,48 +465,61 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'Synthesised audio only: expect less on real recordings.', { x: x + 0.2, y: 5.03, w: w - 0.35, h: 0.55, fontSize: 13, color: C.text2 });
 }
 
-// 10 · Pretrained models ----------------------------------------------------------------------
+// 10 · ACE-Step ------------------------------------------------------------------------------
 {
-  const s = slideOf('pre', 'MS_CONTENT', 'Pretrained models', '09 · PRETRAINED MODELS', 'Two pretrained models, two strategies',
-    'Next to our own model we used two large pretrained ones, chosen because they keep the melody in different ways. ' +
-    'ACE-Step 1.5 is an open diffusion transformer of about 2 billion parameters. Its Cover task encodes your recording into coarse musical tokens and, optionally, starts generation from a partly noised copy of it; a text caption says which genre to aim for. The team fine-tuned it with LoRA adapters: small extra weight matrices trained on genre clips, so "jazz" means our jazz. ' +
-    'MusicGen-Melody predicts audio codec tokens one by one. It extracts the chromagram of your clip, roughly which notes sound when, and composes a brand-new performance around it in the genre the text asks for. It does not edit the recording, it re-plays it. Its weights are non-commercial.');
-  const cw2 = (CW - 0.4) / 2;
-  const cardsData = [
-    ['ACE-Step 1.5 + LoRA', C.ace, [
-      ['WHAT IT IS', 'Latent diffusion transformer, ≈2\u00a0B parameters, 48\u00a0kHz stereo, 8-step "turbo"'],
-      ['KEEPS THE PIECE BY', 'Cover: the source as coarse musical tokens, and a partly noised start'],
-      ['CHANGES GENRE BY', 'A genre caption + LoRA adapters fine-tuned by the team'],
-      ['STRENGTH', 'audio_cover_strength, cover_noise_strength'],
-    ]],
-    ['MusicGen-Melody', C.mg, [
-      ['WHAT IT IS', 'Autoregressive transformer over EnCodec tokens, 32\u00a0kHz'],
-      ['KEEPS THE PIECE BY', 'Conditioning on the clip\'s chromagram (melody and harmony)'],
-      ['CHANGES GENRE BY', 'A genre caption; composes a new performance'],
-      ['STRENGTH', 'Classifier-free guidance 2.0 / 3.0 / 4.5'],
-    ]],
+  const s = slideOf('ace', 'MS_CONTENT', 'ACE-Step', '09 · ACE-STEP 1.5 + LoRA', 'ACE-Step: diffusion that starts from your song',
+    'ACE-Step 1.5 is an open latent diffusion model for music, about 2 billion parameters. It has the same three networks as the Stable Diffusion pipeline from session 23: a VAE that compresses 48 kHz stereo audio into latents, 64 numbers 25 times a second; a text encoder that reads the caption; and a denoiser, here a transformer instead of a U-Net. ' +
+    'Its Cover task is the audio version of image-to-image: encode your clip, add some noise, and denoise it again under a caption such as "jazz, swing feel, saxophone". How much noise you add is the strength: little noise keeps the song, more noise lets the genre take over. ' +
+    'The turbo model we run is distilled to 8 steps and has no classifier-free guidance, so the steps and guidance from the session 23 experiments are fixed here; the starting noise is the lever. ' +
+    'The team fine-tuned it with LoRA. As the notebook recommends, the VAE and the text encoder stay frozen; small low-rank matrices are added to the attention layers of the denoiser and trained with the model\'s own flow-matching loss on genre clips, so that "jazz" means our jazz.');
+  courseTag(s, 'COURSE · SESSIONS 4 AND 23');
+  const n = 5, gap = 0.42, bw = (CW - (n - 1) * gap) / n, bh = 0.86, y1 = 2.0, y2 = y1 + bh + 0.55;
+  const bx = (i) => MX + i * (bw + gap);
+  const box = (i, y, t, sub, color = C.text, mono = true) => {
+    card(s, bx(i), y, bw, bh, C.card2);
+    T(s, t, { x: bx(i) + 0.1, y: y + 0.1, w: bw - 0.2, h: 0.34, fontSize: 15, bold: true, color, align: 'center', valign: 'middle' });
+    T(s, sub, { x: bx(i) + 0.1, y: y + 0.46, w: bw - 0.2, h: 0.3, fontFace: mono ? MONO : FONT, fontSize: 11, color: C.text3, align: 'center', valign: 'middle' });
+  };
+  box(0, y1, 'Your clip', '48 kHz stereo');
+  box(1, y1, 'VAE encoder', '64 × 25 per s');
+  box(2, y1, '+ noise', 'cover_noise_strength', C.accent);
+  box(3, y1, 'DiT denoiser', '8 steps · LoRA', C.ace);
+  box(4, y1, 'VAE decoder', '→ audio');
+  box(2, y2, 'Source hints', 'audio_cover_strength');
+  box(3, y2, 'Genre caption', 'Qwen3 text encoder');
+  const my = y1 + bh / 2;
+  for (let i = 0; i < 4; i++) arrow(s, bx(i) + bw, my, bx(i + 1), my);
+  arrow(s, bx(1) + bw / 2, y1 + bh, bx(2), y2 + bh / 2);          // encoder → hints
+  arrow(s, bx(2) + bw, y2 + bh / 2 - 0.12, bx(3) + 0.35, y1 + bh); // hints → DiT
+  arrow(s, bx(3) + bw / 2, y2, bx(3) + bw / 2, y1 + bh);           // caption → DiT
+  card(s, MX, 4.5, CW, 0.95, C.card);
+  label(s, 'IN THE COURSE', MX + 0.25, 4.62, 3);
+  T(s, 'The same three networks as Stable Diffusion: text encoder, denoiser, VAE. Cover is image-to-image: encode, add some noise, denoise under a new prompt. LoRA freezes the model and trains small matrices beside the denoiser\'s attention.',
+    { x: MX + 0.25, y: 4.9, w: CW - 0.5, h: 0.5, fontSize: 13, color: C.text2 });
+  const facts = [
+    ['≈2 B', 'parameters in the DiT: 24 layers, width 2048'],
+    ['8 steps, no CFG', 'distilled turbo: the starting noise is the lever'],
+    ['Flow matching', 'LoRA loss: predict the velocity (mean squared error)'],
+    ['LoRA: q, k, v, o', 'audio VAE and text encoder stay frozen'],
   ];
-  cardsData.forEach(([t, c, rows], i) => {
-    const x = MX + i * (cw2 + 0.4), y = 1.95;
-    card(s, x, y, cw2, 4.75);
-    dot(s, x + 0.38, y + 0.42, 0.2, c, { line: { color: c, width: 0.5 } });
-    T(s, t, { x: x + 0.65, y: y + 0.22, w: cw2 - 0.9, h: 0.42, fontSize: 22, bold: true, valign: 'middle' });
-    rows.forEach(([k, v], j) => {
-      const yy = y + 0.95 + j * 0.92;
-      label(s, k, x + 0.38, yy, cw2 - 0.7);
-      T(s, v, { x: x + 0.38, y: yy + 0.3, w: cw2 - 0.7, h: 0.55, fontSize: 15, color: j === 3 ? C.text2 : C.text, fontFace: j === 3 && i === 0 ? MONO : FONT });
-    });
+  const fw = (CW - 3 * 0.3) / 4;
+  facts.forEach(([a, b], i) => {
+    const x = MX + i * (fw + 0.3);
+    T(s, a, { x, y: 5.72, w: fw, h: 0.4, fontSize: 20, bold: true });
+    T(s, b, { x, y: 6.14, w: fw, h: 0.5, fontSize: 13, color: C.text2 });
   });
 }
 
 // 11 · ACE-Step sweep -------------------------------------------------------------------------
 {
-  const s = slideOf('sweep', 'MS_CONTENT', 'Pretrained models', '10 · ACE-STEP ON OUR GPU', 'ACE-Step: one setting decides the trade-off',
+  const s = slideOf('sweep', 'MS_CONTENT', 'ACE-Step', '10 · ACE-STEP ON OUR GPU', 'ACE-Step: one setting decides the trade-off',
     'When we ran ACE-Step on our own GPU, the first outputs sounded fine but had nothing to do with the input: notes kept was 0.05, the level of an unrelated piece, at every audio_cover_strength. ' +
     'Reading the model\'s code showed why: a second parameter, cover_noise_strength, defaults to zero, which means generation starts from pure noise. ' +
     'So we swept it. The green line is notes kept, the white line is how much it sounds like the target genre. As the value goes up, the output keeps more of the piece and sounds less like the new genre: a clean trade-off. ' +
     'We set our three presets along this curve: Bold at 0.2, Balanced at 0.3, Subtle at 0.4. Through the server they now give a monotonic scale. ' +
+    'In the terms of session 23, this is the image-to-image strength: how much noise you add to the input before denoising it under the new prompt. ' +
     'Lesson: a default can silently turn transfer off, and only measuring notes kept caught it.');
+  courseTag(s, 'COURSE · SESSION 23');
   const px0 = 1.35, pw = 6.3, py0 = 2.35, ph = 3.65; // plot box
   const xs = [0.1, 0.2, 0.3, 0.4, 0.5], chroma = [0.07, 0.28, 0.37, 0.61, 0.78], clap = [0.42, 0.40, 0.25, 0.21, 0.20], nDir = [2, 4, 3, 4, 4];
   const X = (v) => px0 + ((v - 0.05) / 0.5) * pw, Y = (v) => py0 + ph - v * ph;
@@ -523,9 +559,83 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'RTX 3080 · turbo · no LoRA · one seed per point · mean over n directions', { x, y: 6.15, w, h: 0.5, fontSize: 11, color: C.text3 });
 }
 
-// 12 · Comparison -----------------------------------------------------------------------------
+// 12 · MusicGen ------------------------------------------------------------------------------
 {
-  const s = slideOf('cmp', 'MS_CONTENT', 'Results', '11 · THREE MODELS, REAL RECORDINGS', 'On real recordings, MusicGen leads',
+  const s = slideOf('mg', 'MS_CONTENT', 'MusicGen', '11 · MUSICGEN-MELODY', 'MusicGen: a GPT that writes audio tokens',
+    'MusicGen is the GPT we built in sessions 17 and 21, scaled up and pointed at audio. Instead of a word tokenizer it uses EnCodec, which turns 32 kHz audio into four streams of tokens, 50 per second, and back. ' +
+    'A decoder-only transformer with a causal mask, 48 layers and about 1.5 billion parameters, predicts the next audio tokens one step at a time, exactly like our mini-GPT predicted the next word. ' +
+    'The melody version adds a second input. From your clip it takes the chromagram, which note sounds when, and keeps only the strongest note in each frame. The genre caption goes through a T5 text encoder. Both are put in front of the audio tokens as a prefix. ' +
+    'So MusicGen does not edit your recording: it composes a new performance whose notes follow your melody and whose sound follows the caption. Classifier-free guidance, which we saw for images in session 23, is the strength: 2.0, 3.0 or 4.5. ' +
+    'One finding: with the current library version, the melody was silently dropped. Giving it the real melody or an empty one produced identical audio. We caught it with that control, patched it, and notes kept went to 0.52 against 0.01 for the empty melody.');
+  courseTag(s, 'COURSE · SESSIONS 17 AND 21');
+  const n = 5, gap = 0.42, bw = (CW - (n - 1) * gap) / n, bh = 0.86, y1 = 2.0, y2 = y1 + bh + 0.55;
+  const bx = (i) => MX + i * (bw + gap);
+  const box = (i, y, t, sub, color = C.text) => {
+    card(s, bx(i), y, bw, bh, C.card2);
+    T(s, t, { x: bx(i) + 0.1, y: y + 0.1, w: bw - 0.2, h: 0.34, fontSize: 15, bold: true, color, align: 'center', valign: 'middle' });
+    T(s, sub, { x: bx(i) + 0.1, y: y + 0.46, w: bw - 0.2, h: 0.3, fontFace: MONO, fontSize: 11, color: C.text3, align: 'center', valign: 'middle' });
+  };
+  box(0, y1, 'Your clip', 'mono, 32 kHz');
+  box(1, y1, 'Chromagram', 'top note per frame', C.accent);
+  box(2, y1, 'Transformer', 'causal mask · prefix', C.mg);
+  box(3, y1, 'EnCodec tokens', '4 streams × 50 per s');
+  box(4, y1, 'EnCodec decoder', '→ audio');
+  box(2, y2, 'Genre caption', 'T5 text encoder');
+  const my = y1 + bh / 2;
+  for (let i = 0; i < 4; i++) arrow(s, bx(i) + bw, my, bx(i + 1), my);
+  arrow(s, bx(2) + bw / 2, y2, bx(2) + bw / 2, y1 + bh); // caption → transformer (prefix)
+  T(s, 'one step at a time', { x: bx(3) - gap / 2 - 0.9, y: y1 + bh + 0.08, w: 1.8, h: 0.24, fontFace: MONO, fontSize: 10, color: C.text3, align: 'center' });
+  card(s, MX, 4.5, CW, 0.95, C.card);
+  label(s, 'IN THE COURSE', MX + 0.25, 4.62, 3);
+  T(s, 'The mini-GPT of sessions 17 and 21: a tokenizer, a causal attention mask, and sampling one token at a time. MusicGen swaps words for EnCodec audio tokens, and uses classifier-free guidance (session 23) as its strength.',
+    { x: MX + 0.25, y: 4.9, w: CW - 0.5, h: 0.5, fontSize: 13, color: C.text2 });
+  const facts = [
+    ['≈1.5 B', 'parameters: 48 layers, width 1536, 24 heads'],
+    ['CFG 2.0 / 3.0 / 4.5', 'how closely it follows caption and melody'],
+    ['A new performance', 'it re-composes around the melody; it does not edit'],
+    ['A bug, caught', 'real vs empty melody: identical audio; after our fix 0.52 vs 0.01'],
+  ];
+  const fw = (CW - 3 * 0.3) / 4;
+  facts.forEach(([a, b], i) => {
+    const x = MX + i * (fw + 0.3);
+    T(s, a, { x, y: 5.72, w: fw, h: 0.4, fontSize: 20, bold: true });
+    T(s, b, { x, y: 6.14, w: fw, h: 0.5, fontSize: 13, color: C.text2 });
+  });
+}
+
+// 13 · Style embeddings ------------------------------------------------------------------------
+{
+  const s = slideOf('style', 'MS_CONTENT', 'Comparison', '12 · STYLE EMBEDDINGS', 'Style embeddings: where each model keeps genre',
+    'The brief asks for a way to extract style embeddings. Each of our models keeps style in a different place. ' +
+    'Our VAE extracts it from audio: the style code, 32 numbers pooled over time, the same idea as the sentence embeddings of sessions 25 and 26. For each genre we store the average style and the styles of eight real training pieces. On the right is what the website shows live: the white ring is your clip, a classical piece here, and the blue dot is where the transfer moves it, toward the jazz pieces. ' +
+    'ACE-Step and MusicGen take style from text: an embedding of the genre caption, by Qwen3 and T5. In ACE-Step, the team\'s LoRA weights change what that caption means. ' +
+    'To judge results without grading our own homework, we use a fourth, independent embedding: CLAP, a model trained on audio and text that none of our models has seen. Like the semantic matching exercise in session 26, it compares an audio embedding with the embedding of each genre name by cosine similarity. ' +
+    'It names the right genre for 7 of our 8 real demo clips. Our VAE\'s own classifier only gets 2 of 8 on real recordings, because it was trained on synthesised audio, so we show it as a look inside the model, not a verdict.');
+  courseTag(s, 'COURSE · SESSIONS 25–26');
+  const ih = 4.75, iw = ih * 816 / 908, ix = W - MX - iw;
+  s.addImage({ path: path.join(ASSETS, 'stylemap.png'), x: ix, y: 1.92, w: iw, h: ih, altText: 'Style space of the VAE: genre clusters for classical, jazz, metal and pop; a classical clip moving toward the jazz pieces after transfer.', objectName: 'style-map' });
+  const w = ix - MX - 0.5;
+  const blocks = [
+    ['MINDSCAPE VAE · STYLE CODE z_s', '32 numbers per window, pooled over time and taken from audio. Transfer slides along this space (right).', C.vae],
+    ['ACE-STEP AND MUSICGEN · THE CAPTION', 'A text embedding of the genre caption (Qwen3, T5). In ACE-Step, the LoRA weights reshape what it means.', [C.ace, C.mg]],
+    ['JUDGE · CLAP, A FOURTH EMBEDDING', 'An audio–text model none of our models saw: cosine similarity between the clip and each genre name.', C.accent],
+  ];
+  blocks.forEach(([k, b, c], i) => {
+    const y = 1.95 + i * 1.12;
+    (Array.isArray(c) ? c : [c]).forEach((cc, k, all) => dot(s, MX + 0.09 + (all.length > 1 ? (k - 0.5) * 0.17 : 0), y + 0.14, 0.14, cc, { line: { color: cc, width: 0.5 } }));
+    label(s, k, MX + 0.35, y, w - 0.35, { color: C.text2 });
+    T(s, b, { x: MX + 0.35, y: y + 0.36, w: w - 0.35, h: 0.66, fontSize: 15, color: C.text });
+  });
+  const sy = 5.45;
+  T(s, '7 / 8', { x: MX, y: sy, w: 2.2, h: 0.75, fontSize: 40, bold: true, color: C.accent });
+  T(s, 'real clips right: CLAP (independent judge)', { x: MX, y: sy + 0.78, w: 2.9, h: 0.5, fontSize: 12, color: C.text2 });
+  T(s, '2 / 8', { x: MX + 3.4, y: sy, w: 2.2, h: 0.75, fontSize: 40, bold: true, color: C.text2 });
+  T(s, 'real clips right: the VAE\'s own classifier', { x: MX + 3.4, y: sy + 0.78, w: 2.9, h: 0.5, fontSize: 12, color: C.text2 });
+}
+
+// 14 · Comparison -----------------------------------------------------------------------------
+{
+  const s = slideOf('cmp', 'MS_CONTENT', 'Comparison', '13 · THREE MODELS, REAL RECORDINGS', 'On real recordings, MusicGen leads',
     'This is the comparison on real recordings: four GTZAN clips, each sent to the three other genres by every model, so twelve outputs per model. ' +
     'Horizontal: notes kept. Vertical: how much it sounds like the target genre, judged by CLAP. Top right would be perfect. ' +
     'Grey dots on the left are the real clips of each target genre: they sound right but are different pieces. The rings on the right edge are the unchanged inputs: all notes kept, wrong genre. ' +
@@ -574,9 +684,9 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'One 29 s GTZAN clip per direction · CLAP zero-shot judge · illustrative, not a significance test', { x, y: 6.2, w, h: 0.5, fontSize: 11, color: C.text3 });
 }
 
-// 13 · System ---------------------------------------------------------------------------------
+// 15 · System ---------------------------------------------------------------------------------
 {
-  const s = slideOf('sys', 'MS_CONTENT', 'Product and ethics', '12 · THE PRODUCT', 'Everything runs from one static website',
+  const s = slideOf('sys', 'MS_CONTENT', 'Product and ethics', '14 · THE PRODUCT', 'Everything runs from one static website',
     'The whole project is one static website on GitHub Pages, with no backend of our own required. ' +
     'Our VAE runs inside your browser: we exported it to ONNX and ported the audio processing to JavaScript, and checked it against PyTorch to a thousandth. Nothing you upload leaves your device for the VAE or the MIDI baseline. ' +
     'The two big models need a GPU, so by default the site calls their free public Hugging Face Spaces; or the team connects its own GPU server, for example a Colab notebook or one of our PCs, which runs the LoRA and every preset. The site always says where your clip goes before sending it. ' +
@@ -608,9 +718,9 @@ const r2 = (v) => v.toFixed(2);
   T(s, 'Compare page: same inputs, three models, next to a real clip of the target genre', { x: ix, y: y0 + ih + 0.12, w: iw, h: 0.5, fontSize: 12, color: C.text3 });
 }
 
-// 14 · Ethics ---------------------------------------------------------------------------------
+// 16 · Ethics ---------------------------------------------------------------------------------
 {
-  const s = slideOf('eth', 'MS_CONTENT', 'Product and ethics', '13 · ETHICS', 'Ethics: what we did, and what remains',
+  const s = slideOf('eth', 'MS_CONTENT', 'Product and ethics', '15 · ETHICS', 'Ethics: what we did, and what remains',
     'Six risks, and for each what we did and what is still open. ' +
     'Copyright: much of the training data are arrangements of copyrighted songs, so they are used for training only and never published; the eight GTZAN excerpts on the site are credited, for teaching and research, with takedown on request. ' +
     'Imitation: we target broad genres, never artists, and there are no voice models, though the free-text prompt could still name an artist. ' +
@@ -636,9 +746,9 @@ const r2 = (v) => v.toFixed(2);
   });
 }
 
-// 15 · Learnings ------------------------------------------------------------------------------
+// 17 · Learnings ------------------------------------------------------------------------------
 {
-  const s = slideOf('learn', 'MS_CONTENT', 'Wrap-up', '14 · TAKEAWAYS', 'What we learned',
+  const s = slideOf('learn', 'MS_CONTENT', 'Wrap-up', '16 · TAKEAWAYS', 'What we learned',
     'Three lessons. First, genre transfer is a trade-off, and you have to measure both sides: a model that only scores "sounds like jazz" may simply have ignored your song. ' +
     'Second, and this surprised us: two of our three models were silently not doing transfer at some point. ACE-Step\'s default started from pure noise, and a library update made MusicGen ignore the melody and the text. Both produced convincing music. We only caught it because we measured notes kept on every output. ' +
     'Third, building our own model taught us what style means inside a network: we had to force timbre out of the content code and add training pairs before it changed instruments instead of copying. ' +
@@ -667,7 +777,7 @@ const r2 = (v) => v.toFixed(2);
   ], { x: x + 0.3, y: 2.6, w: w - 0.55, h: 3.15, fontSize: 16, paraSpaceAfter: 12 });
 }
 
-// 16 · Closing --------------------------------------------------------------------------------
+// 18 · Closing --------------------------------------------------------------------------------
 async function closing() {
   const s = slideOf('end', 'MS_COVER', 'Wrap-up', null, null,
     'That is Mindscape. The site is live: scan the code, upload your own clip, and hear it in another genre. Everything we showed is documented in the report and the repository. Thank you, and we are happy to take questions.');

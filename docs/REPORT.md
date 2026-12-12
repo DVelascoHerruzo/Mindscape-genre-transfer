@@ -18,6 +18,8 @@ We built a system that moves a piece of music into another genre (classical, jaz
 
 A symbolic MIDI pipeline serves as a fourth, baseline method.
 
+The three models come from the three families of generative model in the course: a variational autoencoder (sessions 10–11), a latent diffusion model (session 23) and an autoregressive transformer (sessions 17 and 21). The report follows the brief's roadmap for each of them in turn (§1.3).
+
 Transfer has two goals that pull against each other, so we measure both, with judges none of the models was tuned on: **notes kept** (chroma similarity to the source) and **target genre reached** (an independent genre judge; CLAP zero-shot on real recordings).
 
 - **VAE, held-out pieces (synthesised audio):** it closes most of the gap between the unchanged input and re-instrumented references. On the test split, the combined score is 0.371 against 0.143 for the unchanged input and 0.471 for the references.
@@ -63,16 +65,44 @@ This gives the central trade-off of the project: **the stronger the change, the 
 
 ### 1.3 The brief, mapped to this report
 
-| Brief roadmap item | Where it is answered | Code |
-|---|---|---|
-| Literature review: techniques, architectures, tools | §2; full review in [`LITERATURE_REVIEW.md`](LITERATURE_REVIEW.md) (84 references) | – |
-| Collect and preprocess a diverse MIDI/audio dataset | §3 | `model/vae/prepare.py`, `midi.py`, `render.py`, `split.py` |
-| Explore and evaluate architectures; choose or design one | §4 | `model/vae/networks.py`; `server/backends/` |
-| Train the selected model; experiment with hyperparameters | §5 | `model/vae/train.py`, `evaluate.py`, `judges.py` |
-| Extract style embeddings | §6 | `model/vae/transfer.py`, `export_web.py`; `scripts/build_demo.py` (CLAP) |
-| Apply the extracted style to other compositions | §7 | `model/vae/transfer.py`; `site/js/vae/`; `server/backends/` |
-| Ethical considerations | §10 | – |
-| Deliverables: document, code, presentation | this report; this repository; [`presentation/`](../presentation/) and the live site | – |
+The brief's roadmap applies to each of the three models, so every section covers them in turn.
+
+| Brief roadmap item | Mindscape VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
+|---|---|---|---|
+| Collect and preprocess a MIDI/audio dataset | §3.1 | §3.2 | §3.3 (pretrained; preprocessing of the input) |
+| Explore and evaluate architectures; choose or design one | §4.2 (designed by us) | §4.3 (selected) | §4.4 (comparison) |
+| Train the selected model | §5.2 (from scratch) | §5.5 (LoRA fine-tuning) | Not trained by us (§3.3) |
+| Experiment with hyperparameters and techniques | §5.2 | §5.4 | §5.6 |
+| Extract style embeddings | §6.1 | §6.2 | §6.3 |
+| Apply the extracted style to other compositions | §7 | §7 | §7 |
+| Evaluate | §8.2, §8.3 | §5.4, §8.3 | §5.6, §8.3 |
+| Code | `model/vae/`, `site/js/vae/` | `server/backends/acestep.py` | `server/backends/musicgen.py` |
+
+Shared by all three:
+- the literature review: §2, with the full review in [`LITERATURE_REVIEW.md`](LITERATURE_REVIEW.md) (84 references);
+- the judges and metrics: §5.3, §6.4 and §8.1;
+- the system: §9;
+- ethical considerations: §10;
+- the deliverables: this report, this repository, and [`presentation/`](../presentation/) together with the live site.
+
+### 1.4 Three models, three families from the course
+
+| | Mindscape VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
+|---|---|---|---|
+| Family (course notebooks) | Variational autoencoder (sessions 10–11) | Latent diffusion (session 23); fine-tuning a pretrained model (sessions 4 and 23) | Autoregressive transformer, a GPT (sessions 17 and 21) |
+| What we did | Designed and trained it from scratch | Fine-tuned it with LoRA; measured its Cover settings | Used it as released; chose the conditioning and guidance; fixed a library bug |
+| Size | 8.05 M parameters | ≈2 B (denoiser) + audio VAE + text encoder | ≈1.5 B (transformer) + EnCodec + T5 |
+| Works on | Log-mel spectrograms, 44.1 kHz | Latents: 64 numbers, 25 per second (48 kHz stereo) | EnCodec tokens: 4 streams, 50 per second (32 kHz) |
+| Data | 569 MIDI pieces rendered to audio (§3.1) | Pretrained by its authors; LoRA on GTZAN clips (§3.2) | Pretrained by Meta on ≈20,000 h of licensed music (§3.3) |
+| What keeps the piece | The content code `z_c` | Starting from a noised copy of the source | The upload's chromagram |
+| Where the style lives | The style code `z_s`, extracted from audio | Caption embedding + LoRA weights | Caption embedding |
+| Strength control | Style mix *s* | `cover_noise_strength` | Classifier-free guidance |
+| Runs | In the browser, or on the server | On a GPU: our server or a Hugging Face Space | On a GPU: our server or a Hugging Face Space |
+
+We explain each model through the course notebook it extends:
+- the VAE is the Fashion-MNIST VAE of sessions 10–11, split into two latents (§4.2);
+- ACE-Step is a latent diffusion pipeline like the Stable Diffusion one of session 23, and its LoRA is the fine-tuning route that notebook ends on (§4.3);
+- MusicGen is the mini-GPT of sessions 17 and 21, with audio tokens in place of words (§4.4).
 
 ---
 
@@ -92,9 +122,14 @@ Our design follows these points: one model we train from scratch (finding 1), on
 
 ## 3. Data collection and preprocessing
 
-The project uses two kinds of data: MIDI rendered to audio for the VAE, and real recordings for the diffusion track and the demo.
+Each model needs different data:
+- **The VAE** is trained from scratch on MIDI rendered to audio (§3.1).
+- **ACE-Step** arrives pretrained; the team fine-tunes it on real recordings (§3.2).
+- **MusicGen** is used as released, so its data work is preprocessing the input (§3.3).
 
-### 3.1 VAE training data (MIDI)
+All three are compared on the same real recordings (§3.4).
+
+### 3.1 Mindscape VAE: training data (MIDI)
 
 The first three sources are those suggested in the course brief; jazz was added from the Lakh MIDI dataset.
 
@@ -117,26 +152,48 @@ The first three sources are those suggested in the course brief; jazz was added 
 
 **Known limits of this data.** All audio is synthesised from MIDI, and MusicNet's real recordings are not used, so a domain gap to real recordings is expected (§8.3). Pop has only 7 validation pieces. A rebuild on Linux matched the Mac to within float16 rounding but not bit for bit.
 
-### 3.2 Diffusion-track data (audio)
+### 3.2 ACE-Step 1.5 + LoRA: fine-tuning data (audio)
 
-The diffusion track uses real recordings from the **GTZAN** genre collection (Tzanetakis & Cook, 2002): 30 s clips at 22.05 kHz, 100 per genre. The VAE and diffusion tracks do not share data.
+**Pretraining is not ours.** ACE-Step arrives pretrained by its authors (Gong et al., 2026), and we do not repeat that step.
 
-> **To complete (ACE-Step track):** which GTZAN clips (how many per genre) were used to train the LoRA adapters, how they were captioned, and any preprocessing (resampling to 48 kHz, trimming, vocal removal). Keep the evaluation clips in §3.3 out of the training set, or say that they overlap.
+**The LoRA training data.** What the team trains are the LoRA adapters (§5.5). They are trained on real recordings from the **GTZAN** genre collection (Tzanetakis & Cook, 2002): 30 s clips at 22.05 kHz, 100 per genre. The VAE and the diffusion track share no training data.
 
-### 3.3 Evaluation and demo set (real recordings)
+**How ACE-Step's trainer prepares the data** (the tutorial `docs/en/LoRA_Training_Tutorial.md` in the ACE-Step repository):
+- **Input:** each clip comes with a caption, plus optional metadata (tempo, key, time signature) in a text or JSON file.
+- **One-off preprocessing:**
+  - every clip is resampled to 48 kHz stereo;
+  - the clip is encoded by the model's own audio VAE into latents (64 numbers, 25 times a second);
+  - the caption is encoded by the text encoder.
+- **Training** runs on these saved tensors, never on raw audio. The frozen parts of the model are therefore computed only once.
+
+> **To complete (ACE-Step track):** which GTZAN clips (how many per genre) trained the adapters, how they were captioned, and any extra preprocessing (trimming, vocal removal). Keep the evaluation clips in §3.4 out of the training set, or say that they overlap.
+
+### 3.3 MusicGen-Melody: no training data of ours
+
+**Its data.** MusicGen is used as Meta released it, trained on about 20,000 hours of licensed music (Copet et al., 2023). We collect no data for it.
+
+**What we prepare: the input.** Our server (`server/backends/musicgen.py`, using the `transformers` library) prepares each upload in three steps:
+
+1. **Audio.** Mix to mono, resample to 32 kHz and keep the first 30 s. The public Hugging Face Space keeps 15 s.
+2. **Melody.** Compute a 12-bin chromagram, the energy of each pitch class over time. Keep only the strongest pitch class in each frame: a one-hot "melody" that carries the notes but not the texture of the recording. The library can compute it after removing drums and bass with Demucs; we pass the full mix.
+3. **Text.** Encode the genre caption with a T5 text encoder.
+
+### 3.4 Evaluation and demo set (real recordings)
 
 To compare all three models on identical inputs, we use **four GTZAN source excerpts** (29 s, one per genre). Each is sent to the three other genres, giving **12 transfer directions per model**, plus **four GTZAN reference clips**: real pieces of each target genre, used as the ceiling for "sounds like the genre". The team rendered the ACE-Step and MusicGen outputs on a GPU. We rendered the VAE outputs with the trained checkpoint, using the same Griffin-Lim vocoder as the browser. `scripts/build_demo.py` encodes everything to MP3 and computes the metrics (`site/demo/metrics.json`).
 
 One clip per direction is enough to illustrate but not to test significance; we say so wherever these numbers appear.
 
-### 3.4 Licence log
+### 3.5 Licence log
 
-| Data | Licence / status | How we use it |
+| Data or model | Licence / status | How we use it |
 |---|---|---|
 | MusicNet MIDI | CC BY 4.0 | VAE training; renders not published |
 | Kaggle pop MIDI, metal-midi, Lakh jazz MIDI | Arrangements of copyrighted songs | VAE training only; never published, not even as renders |
-| GTZAN | Research collection; rights stay with the rights holders | Diffusion-track training (§3.2); 8 excerpts published in the gallery for non-commercial teaching and research, with credit and takedown on request |
+| GTZAN | Research collection; rights stay with the rights holders | LoRA training (§3.2); 8 excerpts published in the gallery for non-commercial teaching and research, with credit and takedown on request |
 | FluidR3_GM soundfont | MIT (VAE renders); CC BY 3.0 (browser baseline) | Rendering |
+| ACE-Step 1.5 | MIT (code and weights) | Fine-tuned with LoRA; run on our server and its public Space |
+| MusicGen-Melody | Code MIT; weights CC BY-NC 4.0 (non-commercial) | Run as released, non-commercially |
 
 ---
 
@@ -182,20 +239,72 @@ Both codes are variational (Kingma & Welling, 2014), and a linear classifier on 
 | Training | 6000 steps (`g4`) or 18000 steps (`g4L`), pair rate 0.5, two seeds each (~8 min per 6000 steps on an Apple M5 Pro) |
 | Vocoder | Griffin-Lim (Griffin & Lim, 1984; 64 iterations, used for all scores) or BigVGAN v2 (better sound, judged by ear) |
 
+**Course link (sessions 10–11).** The course built a convolutional autoencoder on Fashion-MNIST, then turned it into a VAE:
+- an encoder that outputs a mean and a log-variance;
+- the reparameterisation trick `z = μ + σ·ε`, so gradients flow through the sampling;
+- a loss of reconstruction plus the closed-form KL term.
+
+Our VAE uses exactly these pieces, twice: once for `z_c` and once for `z_s`. The notebook's 2-D latent plot is coloured by labels the model never saw, and it inspired our style map (§6.1). We added what genre transfer needs: a time-pooled style encoder, FiLM conditioning, a genre classifier on `z_s` and paired training.
+
+The notebook asks whether a VAE reconstructs better or worse than a plain autoencoder. Its answer is "usually somewhat blurrier": a VAE is a better generative model, not a better autoencoder, because the KL term competes with reconstruction. We ran the same comparison on music (§5.2). We met the blur as our main weakness (§5.3).
+
 ### 4.3 ACE-Step 1.5 + LoRA (selected model, fine-tuned by the team)
 
-ACE-Step 1.5 (Gong et al., 2026; MIT licence) is a latent diffusion transformer of about 2 B parameters. It works on 48 kHz stereo audio compressed to 64-dimensional latents at 25 Hz, and the *turbo* variant is distilled to about 8 sampling steps. A Qwen3 text encoder reads the caption.
+ACE-Step 1.5 (Gong et al., 2026; MIT licence) is a latent diffusion model for music (Rombach et al., 2022). Like the Stable Diffusion 1.5 pipeline in the session 23 notebook, it is three networks working together. We checked the figures below in the released configuration files:
 
-Its **Cover** task re-renders a source recording from a caption. Reading the code (§5.4) shows how. The source is encoded to latents, quantised to coarse semantic tokens and decoded back into "hints" that condition the diffusion. Two parameters set the strength:
+| Part | In ACE-Step 1.5 turbo | Its job |
+|---|---|---|
+| Audio VAE ("Oobleck") | 48 kHz stereo ↔ latents of 64 numbers, 25 per second (1,920 audio samples per latent step) | Translates between audio and latent space; frozen |
+| Text encoder | Qwen3-Embedding-0.6B | Turns the caption ("jazz, swing feel, saxophone…") into embeddings; frozen |
+| Denoiser | Diffusion transformer (DiT; Peebles & Xie, 2023): 24 layers, width 2048, ≈2 B parameters | Removes noise from the latents step by step, reading the caption through attention |
 
-- `audio_cover_strength`: the fraction of diffusion steps that see the source's hints before switching to caption-only conditioning;
-- `cover_noise_strength`: how close to the source the diffusion starts. 0 means pure noise; 1 means the source itself, as in SDEdit.
+It differs from the notebook's Stable Diffusion in three ways:
+- **The denoiser is a transformer, not a U-Net.** The notebook names the same change in Stable Diffusion 3.
+- **It is trained with flow matching** (Lipman et al., 2023). It predicts the velocity from data to noise, not the noise itself.
+- **The *turbo* variant is distilled to 8 steps and runs without classifier-free guidance.** So the two settings the notebook explores, steps and guidance, are fixed here.
 
-**LoRA** (Hu et al., 2022) adds small trainable low-rank matrices to frozen weights, typically the attention projections. Trained on genre clips, the adapters shift what a caption such as "jazz" means toward the team's jazz. The literature calls LoRA for audio-to-audio transfer promising but unevaluated (§2), which is why we measure the model with and without it.
+A separate language model plans lyrics and song structure for text-to-music generation. The Cover task does not use it.
+
+**Cover, the transfer task.** Cover re-renders a source recording from a caption. It is the audio version of *image-to-image*, which the session 23 notebook describes as "encode an input image, add some noise, and regenerate it guided by a new prompt". Reading the code (§5.4) shows two strength parameters:
+- `cover_noise_strength`: how close to the source the diffusion starts. 0 means pure noise; 1 means the source itself (SDEdit; Meng et al., 2022).
+- `audio_cover_strength`: the fraction of steps that also see "semantic hints". These are the source's latents, quantised to coarse tokens and decoded back: they carry its structure without its sound.
+
+**LoRA, the fine-tuning.** The transfer-learning notebook (session 4) reuses a pretrained network in two ways: as a frozen feature extractor, or by fine-tuning its weights. LoRA (Hu et al., 2022) is a third way, and the one the session 23 notebook names for diffusion models. Every original weight stays frozen, and the model learns a small low-rank update `ΔW = B·A` beside chosen layers.
+
+In ACE-Step's trainer (`acestep/training/`):
+- **Where the adapters go:** on the attention projections (query, key, value, output) of the DiT. The audio VAE and the text encoder stay frozen, as the notebook recommends.
+- **Loss:** the model's own flow-matching loss. Take a clip's latents, mix them with noise at one of the turbo's 8 timesteps, and train the adapters so the DiT predicts the velocity (mean squared error).
+- **Defaults:**
+  - the configuration class uses rank 8 and alpha 16 (the training API uses 64 and 128), with dropout 0.1;
+  - the tutorial's learning rate is 1e-4.
+
+  The team's own values belong in §5.5.
+
+Trained on genre clips, the adapters shift what a caption such as "jazz" means toward the team's jazz. The literature calls LoRA for audio-to-audio transfer promising but unevaluated (§2). We therefore report outputs with the LoRA (§8.3) and without it (§5.4). A controlled comparison at identical settings is our next step (§11).
 
 ### 4.4 MusicGen-Melody (comparison)
 
-MusicGen (Copet et al., 2023) is a single-stage autoregressive transformer that predicts EnCodec tokens (32 kHz) from a text description. The *melody* checkpoint also conditions on a chromagram of a reference recording. Given the upload as the reference and "jazz, swing feel, saxophone…" as text, it composes a new performance around the extracted melody and harmony. It does not edit the recording. Classifier-free guidance sets how strongly the text is followed. Code MIT; weights CC BY-NC 4.0 (non-commercial).
+MusicGen (Copet et al., 2023) is a GPT for audio. In sessions 17 and 21 the course built a small GPT for wine reviews:
+- a tokenizer turns text into token ids;
+- a decoder-only transformer with a causal attention mask predicts the next token;
+- generation samples one token at a time, with top-k or nucleus sampling.
+
+MusicGen is the same recipe with audio tokens. We checked the figures below in the released configuration:
+
+| Part | MusicGen-Melody (`facebook/musicgen-melody`) | Course equivalent |
+|---|---|---|
+| Tokenizer | EnCodec (Défossez et al., 2022): 32 kHz audio ↔ 4 streams ("codebooks") of tokens from a 2,048-entry vocabulary, 50 per second | The GPT-2 tokenizer |
+| Transformer | Decoder-only, 48 layers, width 1536, 24 heads (≈1.5 B parameters), causal mask | The mini-GPT's transformer blocks |
+| Text conditioning | T5-base encoder for the caption | The start prompt |
+| Melody conditioning | 12-bin chromagram of the upload, strongest pitch class per frame (§3.3) | None |
+| Decoding | Sampling token by token, with classifier-free guidance (default 3.0) | Top-k and nucleus sampling |
+
+Three details matter for transfer:
+- **The four codebooks are interleaved with a delay.** Each step predicts one token per codebook, so 30 s takes about 1,500 steps instead of 6,000.
+- **The conditioning is a prefix.** In the melody model, the projected caption and chroma are placed in front of the audio tokens; the text-only MusicGen reads its text through cross-attention instead. The model then composes a *new performance*: its pitch content follows the chroma and its sound follows the caption. It does not edit the recording.
+- **Classifier-free guidance is the strength control** (Ho & Salimans, 2022). The session 23 notebook explored it for images. At every step it mixes a conditioned and an unconditioned prediction, and higher values follow the conditioning (caption and melody) more closely.
+
+Code MIT; weights CC BY-NC 4.0 (non-commercial).
 
 ### 4.5 MIDI baseline (pretrained parts, not trained by us)
 
@@ -246,6 +355,8 @@ The genre judge is itself a model, and our first attempts failed in instructive 
 
 ### 5.4 ACE-Step Cover settings (inference-time experiment)
 
+The session 23 notebook varies three settings of a latent diffusion model: the number of steps, the guidance and the seed. On ACE-Step turbo, two of them are fixed (8 steps, no guidance, §4.3). The setting that matters is the one behind image-to-image: how much noise the generation starts from.
+
 On the team's RTX 3080 (10 GB) we ran ACE-Step 1.5 turbo (8 steps, no LoRA) through our server and measured chroma and CLAP on the demo sources.
 
 **First finding: with the default settings, Cover ignored the source.** At every `audio_cover_strength` from 0.2 to 1.0, chroma similarity to the source was about 0.05, the level of an unrelated piece. Reading the turbo model's code showed why. `cover_noise_strength` defaults to 0, so the diffusion starts from pure noise, and the source only enters through coarse semantic hints. ACE-Step's own interface sets it to 0.2 for covers.
@@ -269,38 +380,70 @@ On the team's RTX 3080 (10 GB) we ran ACE-Step 1.5 turbo (8 steps, no LoRA) thro
 
 ### 5.5 ACE-Step LoRA training
 
+Two things are fixed by ACE-Step's trainer (§4.3):
+- the method: adapters on the DiT's attention projections, a frozen audio VAE and text encoder, and a flow-matching loss on the 8 turbo timesteps;
+- the input: preprocessed latents (§3.2).
+
+The team chose the data and the hyperparameters.
+
 > **To complete (ACE-Step track):** the LoRA training runs: training clips and captions (§3.2), rank and alpha, target modules, learning rate, steps, batch size, GPU and training time, and any runs compared (e.g. rank 8 vs 16, or steps). Also give the settings used to render the gallery outputs (`audio_cover_strength`, `cover_noise_strength`, seed). The plan (`PLANNING_SUMMARY.md` §6b) proposed sweeping rank {8, 16, 32}, steps {500, 1000, 2000} and clips {20, 50}, comparing against prompt-only Cover at the same strength.
 
 The comparison the plan asked for, LoRA versus prompt-only Cover at the same settings, can be run with the server as it is: set the adapter paths in `server/presets.yaml` and render the 12 gallery directions with and without them.
 
 ### 5.6 MusicGen settings
 
-Strength maps to classifier-free guidance 2.0 / 3.0 / 4.5. Running it on our GPU revealed a library bug. With transformers 4.57, the output was **bit-identical whether we gave it the real melody or an empty one**: the first generation step dropped both the melody and the text conditioning. A small patch (`keep_conditioning_on_first_step` in `server/backends/musicgen.py`) restores them. After the patch, chroma to the source was 0.52, against 0.01 for an empty melody as a control, in line with the team's gallery output (0.53 for the same clip). Without measuring, a silently unconditioned model would have looked like a working one.
+We do not train MusicGen, so its experiments are about inference settings, as in the course's decoding exercises (session 17).
+
+| Setting | What we use | Why |
+|---|---|---|
+| Checkpoint | `musicgen-melody` (mono, ≈1.5 B) on our server; `musicgen-stereo-melody` on the public Space | Only the melody checkpoints condition on a recording |
+| Length | 30 s (≈1,500 decoding steps); 15 s on the Space | The Space's time limit |
+| Decoding | Sampling (`do_sample`) with the library's default top-k of 50; a new seed per take | The model's own generation settings sample (`do_sample: true`); the seed is fixed only for comparisons |
+| Strength | Classifier-free guidance 2.0 / 3.0 / 4.5 for *Subtle* / *Balanced* / *Bold* | Centred on the model's default (3.0). Higher guidance follows the caption and melody more closely, at some cost in variety (the trade-off session 23 showed for images) |
+
+**An experiment with a control found a library bug.** Before trusting the melody conditioning, we ran the model twice on the same clip and caption: once with the real melody and once with an empty one.
+- **Before the fix:** with transformers 4.57, the two outputs were **bit-identical**. The first generation step dropped both the melody and the text conditioning, so the model was generating unconditioned music.
+- **The fix:** a small patch (`keep_conditioning_on_first_step` in `server/backends/musicgen.py`) restores both.
+- **After the fix:** chroma to the source was 0.52 with the real melody, against 0.01 with the empty one. That is in line with the team's gallery output for the same clip (0.53).
+
+Without measuring notes kept, a silently unconditioned model would have looked like a working one.
+
+**Not yet measured:** a guidance sweep against notes kept and genre reached, like the ACE-Step sweep in §5.4. The server can run it as it is.
 
 ---
 
 ## 6. Style embeddings
 
-The brief asks for "a method to extract style embeddings from music samples". We use two kinds, deliberately kept apart.
+The brief asks for "a method to extract style embeddings from music samples". Each model keeps style in a different place:
+- **The VAE** extracts a style embedding from audio (§6.1).
+- **ACE-Step and MusicGen** take style from a text embedding of the genre caption. In ACE-Step, LoRA weights trained on audio also reshape what that caption means (§6.2, §6.3).
+- **A fourth embedding, CLAP,** judges all three. It is deliberately kept apart from the models (§6.4).
 
-### 6.1 The VAE's style code `z_s` (the embedding we transfer with)
+### 6.1 Mindscape VAE: the style code `z_s` (the embedding we transfer with)
 
 - **What it is.** 32 numbers per ~3 s window, from the style encoder's time-pooled features (§4.2). A clip's style is the mean over its windows.
 - **How genre enters it.** A linear genre classifier on `z_s` (loss weight γ) organises the space by genre during training. The checkpoint stores, per genre, the **centroid** of training styles and **8 example styles** from real training pieces, including the medoid ("most typical piece").
 - **How we look at it.** `export_web.py` stores a 2-D principal-component projection of the example styles. The site's *Studio* draws it as a style map, showing the upload's style, where the transfer moves it, and the target genre's pieces.
 - **What it is not.** The classifier is part of the VAE and was trained on synthesised audio. On the 8 real demo clips it names the right genre only **2 times out of 8**, so the site shows its bars as a look inside the model, not as a verdict.
+- **Course link.** Pooling a sequence into one fixed-size vector is how the sentence-embedding models of sessions 25–26 turn a passage into one vector. Our style encoder does the same over time.
 
-### 6.2 CLAP embeddings (the independent judge)
+### 6.2 ACE-Step: a caption embedding, reshaped by the LoRA
+
+- **The caption.** The target genre enters as text: a caption from `site/js/config.js` → `captions`, e.g. "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums". Qwen3-Embedding encodes it into a sequence of vectors, which the DiT reads through attention at every denoising step.
+- **The LoRA, a second embedding.** The adapters are a **weight-space** style embedding: the team's idea of each genre lives in small low-rank matrices, not in a vector. They change how the DiT responds to the same caption.
+### 6.3 MusicGen: a caption embedding, with the melody as content
+
+- **The split.** The caption is encoded by T5 and placed, together with the chroma, in front of the audio tokens (§4.4). The two channels split the job cleanly: **the T5 embedding of the caption carries the style**, and **the chromagram carries the content**.
+- **No style from audio.** Unlike the VAE, MusicGen-Melody takes no style vector from audio: the genre is described, not measured.
+
+### 6.4 CLAP embeddings (the independent judge)
 
 To judge real recordings without circularity, we use LAION-CLAP (Wu et al., 2023; `laion/clap-htsat-unfused`). It is a contrastive audio–text model that none of our models was trained or tuned with.
 
 - **Audio embedding:** the mean of the embeddings of exact 10 s chunks of the clip, so the processor never crops at random.
 - **Genre embedding:** the mean text embedding over three templates ("{} music", "a recording of {} music", "this is a {} song"), with "heavy metal" for metal.
 - **Score:** a softmax over cosine similarities gives P(genre). It names the right genre for **7 of the 8** real demo clips.
-
-### 6.3 Style in the other models
-
-ACE-Step and MusicGen carry style in **text embeddings** of a genre caption (`site/js/config.js` → `captions`, e.g. "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums"). The LoRA adapters are a **weight-space** style embedding: the genre lives in a few million trained parameters instead of a vector.
+- **Course link.** This is the semantic-matching exercise of session 26, with audio in place of a question: embed both sides, normalise, and rank by cosine similarity. As the notebook warns, the scores measure similarity, not certainty, so we compare them against a floor and a ceiling (§8).
 
 ---
 
@@ -315,8 +458,13 @@ ACE-Step and MusicGen carry style in **text embeddings** of a genre caption (`si
 The site's presets live in one file, `site/js/config.js`, which the server also reads. `cover_noise_strength` is server-only, in `server/presets.yaml`.
 
 - **VAE.** Encode the clip to `z_c` and `z_s`. Replace the style by `z_s' = (1 − s)·z_s + s·target`, where *target* is one real piece's style (or the centroid). Decode with the original `z_c`, then vocode. Long clips are processed in 256-frame windows with 32-frame overlaps and linear cross-fades. In the browser, the encoder result is cached, so changing the genre or strength reruns only the decoder and vocoder.
-- **ACE-Step Cover.** The caption sets the target genre (plus the LoRA, when loaded). The source enters as semantic hints for the first `audio_cover_strength` fraction of steps, and as the starting point when `cover_noise_strength` > 0.
-- **MusicGen-Melody.** The caption sets the genre; the upload's chromagram sets the melody and harmony; guidance sets how hard the caption is followed.
+- **ACE-Step Cover** works like image-to-image (§4.3). The caption sets the target genre, and the LoRA, when loaded, reshapes what it means. The source enters twice:
+  - as the starting point: its latents, noised according to `cover_noise_strength`;
+  - as semantic hints, for the first `audio_cover_strength` fraction of the 8 steps.
+- **MusicGen-Melody** works like the course's GPT with a prompt (§4.4):
+  - the caption and the upload's one-hot chromagram are the prefix;
+  - the transformer samples new EnCodec tokens one step at a time;
+  - guidance sets how hard the conditioning is followed.
 - **MIDI baseline.** Transcribe, re-arrange per genre, re-synthesise.
 
 ---
@@ -447,7 +595,7 @@ GitHub Pages (static site/)                                  Model server (serve
 
 | Risk | Where it arises | What we did | What remains |
 |---|---|---|---|
-| **Copyright in training data** | The pop, metal and jazz MIDI files are arrangements of copyrighted songs; GTZAN contains commercial recordings | MIDI used for training only, never published, not even as renders. 8 GTZAN excerpts published for non-commercial teaching and research, with credit and takedown on request. A licence log (§3.4) | A model trained on copyrighted material is itself a legal grey zone; the project stays non-commercial |
+| **Copyright in training data** | The pop, metal and jazz MIDI files are arrangements of copyrighted songs; GTZAN contains commercial recordings | MIDI used for training only, never published, not even as renders. 8 GTZAN excerpts published for non-commercial teaching and research, with credit and takedown on request. A licence log (§3.5) | A model trained on copyrighted material is itself a legal grey zone; the project stays non-commercial |
 | **Imitation and consent** | Style transfer can imitate a specific artist | Targets are broad genres, not artists; no voice models; captions are genre descriptions | The free-text prompt can name an artist. A deployed product would need a filter and an opt-out list |
 | **Misattribution and misinformation** | A "cover" can be passed off as an original performance | Downloads are named with the method and genre (`…_mindscape-<method>-<genre>.wav`); the site and repository document how every output was made | No audio watermark yet (e.g. AudioSeal); listed as future work |
 | **Privacy** | Users upload their own audio | The VAE and the MIDI baseline run on the device and upload nothing. The other two models send the clip only when the user presses Transform, and the site says where it goes. The server deletes temporary files after each job and listens on localhost unless deliberately exposed | Hugging Face's own policies apply to clips sent to its Spaces |
@@ -480,7 +628,10 @@ GitHub Pages (static site/)                                  Model server (serve
 
 ## 12. Conclusion
 
-We built a working genre-transfer system three ways and measured each one on the same two axes.
+We built a working genre-transfer system three ways, one from each family of generative model in the course, and measured each one on the same two axes:
+- a variational autoencoder we designed and trained;
+- a latent diffusion model we fine-tuned;
+- an autoregressive transformer we conditioned.
 
 - **Designing a model ourselves taught us what "style" can mean inside a network.** Forcing timbre out of the content code and into a pooled style code gives a controllable, interpretable style space. Paired training was needed before it changed instruments rather than copying them.
 - **Large pretrained models transfer further on real recordings.** MusicGen gave the best balance of genre reached and notes kept.
@@ -507,26 +658,35 @@ Full list: [`LITERATURE_REVIEW.md` → References](LITERATURE_REVIEW.md#referenc
 - Bittner, R. M., et al. (2022). A lightweight instrument-agnostic model for polyphonic note transcription and multipitch estimation (Basic Pitch). *ICASSP 2022*. arXiv:2203.09893.
 - Caillon, A., & Esling, P. (2021). RAVE: A variational autoencoder for fast and high-quality neural audio synthesis. arXiv:2111.05011.
 - Copet, J., et al. (2023). Simple and controllable music generation (MusicGen). *NeurIPS 2023*. arXiv:2306.05284.
+- Défossez, A., Copet, J., Synnaeve, G., & Adi, Y. (2022). High fidelity neural audio compression (EnCodec). arXiv:2210.13438.
 - Gong, J., Song, Y., Zhao, W., Wang, S., Xu, S., Guo, J., & Yang, X. (2026). ACE-Step 1.5: Pushing the boundaries of open-source music generation. arXiv:2602.00744.
 - Griffin, D., & Lim, J. (1984). Signal estimation from modified short-time Fourier transform. *IEEE Transactions on Acoustics, Speech, and Signal Processing*, 32(2), 236–243.
+- Ho, J., & Salimans, T. (2022). Classifier-free diffusion guidance. arXiv:2207.12598.
 - Hu, E. J., et al. (2022). LoRA: Low-rank adaptation of large language models. *ICLR 2022*. arXiv:2106.09685.
 - Kingma, D. P., & Welling, M. (2014). Auto-encoding variational Bayes. *ICLR 2014*. arXiv:1312.6114.
+- Lipman, Y., et al. (2023). Flow matching for generative modeling. *ICLR 2023*. arXiv:2210.02747.
 - Lee, S., Ping, W., Ginsburg, B., et al. (2023). BigVGAN: A universal neural vocoder with large-scale training. *ICLR 2023*. arXiv:2206.04658.
 - Meng, C., et al. (2022). SDEdit: Guided image synthesis and editing with stochastic differential equations. *ICLR 2022*. arXiv:2108.01073.
 - Mor, N., Wolf, L., Polyak, A., & Taigman, Y. (2019). A universal music translation network. *ICLR 2019*. arXiv:1805.07848.
+- Peebles, W., & Xie, S. (2023). Scalable diffusion models with transformers. *ICCV 2023*. arXiv:2212.09748.
 - Perez, E., Strub, F., de Vries, H., Dumoulin, V., & Courville, A. (2018). FiLM: Visual reasoning with a general conditioning layer. *AAAI 2018*. arXiv:1709.07871.
 - Raffel, C. (2016). *Learning-based methods for comparing sequences, with applications to audio-to-MIDI alignment and matching* (Lakh MIDI dataset). PhD thesis, Columbia University.
+- Rombach, R., et al. (2022). High-resolution image synthesis with latent diffusion models. *CVPR 2022*. arXiv:2112.10752.
 - Schreiber, H. (2015). Improving genre annotations for the Million Song Dataset. *ISMIR 2015*.
 - Thickstun, J., Harchaoui, Z., & Kakade, S. (2017). Learning features of music from scratch (MusicNet). *ICLR 2017*. arXiv:1611.09827.
 - Tzanetakis, G., & Cook, P. (2002). Musical genre classification of audio signals. *IEEE Transactions on Speech and Audio Processing*, 10(5).
 - Ulyanov, D., Vedaldi, A., & Lempitsky, V. (2016). Instance normalization: The missing ingredient for fast stylization. arXiv:1607.08022.
 - Wu, Y., et al. (2023). Large-scale contrastive language-audio pretraining with feature fusion and keyword-to-caption augmentation (LAION-CLAP). *ICASSP 2023*. arXiv:2211.06687.
 
+**Course materials.** Advanced AI course notebooks, IE University, 2026: session 4 (pretrained models and transfer learning), sessions 10–11 (autoencoders and variational autoencoders), session 15 (LSTM text generation), sessions 17 and 21 (building a GPT-style transformer), session 23 (latent diffusion with Stable Diffusion 1.5) and sessions 25–26 (embeddings and semantic retrieval).
+
+**Model documentation.** ACE-Step 1.5 repository (github.com/ace-step/ACE-Step-1.5): configuration files, `acestep/training/` and `docs/en/LoRA_Training_Tutorial.md`, read 2026-12-12. MusicGen-Melody model card and configuration (huggingface.co/facebook/musicgen-melody) and its `transformers` implementation (4.57).
+
 ---
 
 ## Appendix A: ACE-Step Cover sweep, all runs
 
-RTX 3080, ACE-Step 1.5 turbo (8 steps, shift 3), **no LoRA**, captions from `config.js`, 30 s, seed 7. Chroma is to the source; CLAP is P(target genre). The source clips are the demo excerpts (§3.3).
+RTX 3080, ACE-Step 1.5 turbo (8 steps, shift 3), **no LoRA**, captions from `config.js`, 30 s, seed 7. Chroma is to the source; CLAP is P(target genre). The source clips are the demo excerpts (§3.4).
 
 | Direction | `audio_cover_strength` | `cover_noise_strength` | Chroma | CLAP P(target) |
 |---|--:|--:|--:|--:|
