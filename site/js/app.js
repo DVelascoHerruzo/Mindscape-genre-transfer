@@ -186,6 +186,9 @@
     return noLora(id) ? base.replace(/, fine-tuned with genre LoRAs/, '') + ' · base model (no LoRA)' : base;
   }
 
+  /* The vocoder the app's VAE uses: BigVGAN when the installer downloaded it, else Griffin-Lim. */
+  const vocoderOnGpu = () => (/bigvgan/i.test((local.model('vae') || {}).detail || '') ? 'BigVGAN' : 'Griffin-Lim');
+
   /* What the app runs for this model, in one line (the Studio's model options). */
   function gpuNote(id) {
     const m = local.model(id) || {};
@@ -230,6 +233,7 @@
     const gpu = runsOnGpu(state.method);
     $('#optsVae').hidden = state.method !== 'vae';
     $('#vaeWhereField').hidden = !onGpu('vae');
+    $('#vaeWhereGpu').textContent = `Your GPU (PyTorch, best.pt, ${vocoderOnGpu()})`;
     $$('.vae-browser-only').forEach((el) => { el.hidden = state.method === 'vae' && gpu; });
     $('#optsExamples').hidden = !examples;
     $('#optsGpu').hidden = !(gpu && state.method !== 'vae');
@@ -656,7 +660,7 @@
     stage('Sending the clip to the app', 0);
     const out = await local.transform(c.file, c.file.name, { model: m, target, preset: hasStrength(m) ? p : 'balanced' }, stage);
     const heard = out.detail && out.detail.heard ? ` · heard ${out.detail.heard}` : '';
-    return { blob: out.blob, where: `on your GPU${noLora(m) ? ' · base model, no LoRA' : ''}${heard}`, seconds: out.seconds };
+    return { blob: out.blob, where: `on your GPU${m === 'vae' ? ' · ' + vocoderOnGpu() : ''}${noLora(m) ? ' · base model, no LoRA' : ''}${heard}`, seconds: out.seconds };
   }
 
   async function run() {

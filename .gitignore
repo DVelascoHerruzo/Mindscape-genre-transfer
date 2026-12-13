@@ -6,7 +6,7 @@ __pycache__/
 venv/
 .env
 
-# Data, model weights and audio stay out of git (see docs/PLANNING_SUMMARY.md §7)
+# Data, model weights and audio stay out of git
 data/
 runs/
 checkpoints/
@@ -23,7 +23,7 @@ checkpoints/
 *.midi
 # ...except published demo outputs (own or Creative Commons sources only, credited in the manifest)
 !site/demo/audio/**
-# ...and the two checkpoints the site publishes for the Mindscape app (docs/team-document/05_WEB_ARCHITECTURE.md)
+# ...and the two checkpoints the site publishes for the Mindscape app (docs/REPORT.md §9)
 !site/models/vae/best.pt
 !site/models/orchestra/model.pt
 
@@ -46,3 +46,12 @@ presentation/
 *.pptx
 *.ppt
 *.key
+
+# Release zips are built locally (scripts/build_release.ps1) and uploaded to a GitHub release, not committed
+release/
+
+# Kept on the authors' machines, not needed to run or read the project:
+# the AI-assistant guide and work log, the old Colab rendering notebook, the VAE listening-page helper
+docs/engineering/AGENTS.md
+server/colab/
+model/runs/listen/

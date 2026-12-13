@@ -4,7 +4,7 @@
 
 Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code: this repository · Presentation: the team's Canva deck
 
-> **Before submitting, the team fills in** (search for "To complete"): the authors and contributions (§13), the ACE-Step LoRA training data and settings (§3.2, §5.5), and the ACE-Step and MusicGen results from their notebooks. They are not stored with the files this report was written from, and the report does not guess them. The whole project on one page: [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md). Paste-ready sections for the team's written document, in its order, are in [`team-document/`](team-document/). A map of all documents: [`README.md`](README.md).
+> ACE-Step and MusicGen were run and evaluated in the [team's notebook](https://drive.google.com/file/d/1Dla2cu2gUUUqLNOTJhoZto8DWdrKSGnK/view?usp=sharing); their training and render settings are there and are not repeated here.
 
 ---
 
@@ -23,7 +23,7 @@ Transfer has two goals that pull against each other, so we measure both against 
 
 - **VAE, held-out pieces (synthesised audio):** it closes most of the gap between the unchanged input and re-instrumented references. On the test split, the combined score is 0.371 against 0.143 for the unchanged input and 0.471 for the references.
 - **Orchestra GPT, unseen classical music:** it keeps 95% of the tune and matches the real composers on chord fit (0.747 vs 0.749), silence and instrument balance, where a simple rule is too tidy.
-- **ACE-Step + LoRA and MusicGen:** evaluated in the team's notebooks (to complete). Their example renders are on the site.
+- **ACE-Step + LoRA and MusicGen:** evaluated in the [team's notebook](https://drive.google.com/file/d/1Dla2cu2gUUUqLNOTJhoZto8DWdrKSGnK/view?usp=sharing): ACE-Step kept the melody but rarely reached the target genre, with or without LoRA; MusicGen, prompted with words chosen by CLAP, reached the target genre more often but sometimes lost the melody. Their example renders are on the site.
 
 The static website runs the VAE in the visitor's browser and plays the team's ACE-Step, MusicGen and Orchestra GPT examples; nothing is uploaded.
 
@@ -170,7 +170,7 @@ The first three sources are those suggested in the course brief; jazz was added 
   - the caption is encoded by the text encoder.
 - **Training** runs on these saved tensors, never on raw audio. The frozen parts of the model are therefore computed only once.
 
-> **To complete (ACE-Step track):** which GTZAN clips (how many per genre) trained the adapters, how they were captioned, and any extra preprocessing (trimming, vocal removal). Keep the evaluation clips in §3.4 out of the training set, or say that they overlap.
+> The clips that trained the adapters, their captions and any extra preprocessing are recorded in the [team's notebook](https://drive.google.com/file/d/1Dla2cu2gUUUqLNOTJhoZto8DWdrKSGnK/view?usp=sharing).
 
 ### 3.3 MusicGen-Melody: no training data of ours
 
@@ -315,7 +315,7 @@ Code MIT; weights CC BY-NC 4.0 (non-commercial).
 
 ### 4.5 Orchestra GPT (designed and trained by us)
 
-*William. Full write-up: [`team-document/04_ORCHESTRA_GPT.md`](team-document/04_ORCHESTRA_GPT.md); code and notebook: `orchestra/`.*
+*William. Code, notebook and limitations: `orchestra/`.*
 
 **Idea.** There is no dataset of "pop song → orchestra version", but every orchestral score contains its own tune and chords. We take them out of real scores and train a GPT to write the orchestra back (self-supervised).
 
@@ -419,7 +419,7 @@ Two things are fixed by ACE-Step's trainer (§4.3):
 
 The team chose the data and the hyperparameters.
 
-> **To complete (ACE-Step track):** the LoRA training runs: training clips and captions (§3.2), rank and alpha, target modules, learning rate, steps, batch size, GPU and training time, and any runs compared (e.g. rank 8 vs 16, or steps). Also give the settings used to render the gallery outputs (`audio_cover_strength`, `cover_noise_strength`, seed). The plan (`PLANNING_SUMMARY.md` §6b) proposed sweeping rank {8, 16, 32}, steps {500, 1000, 2000} and clips {20, 50}, comparing against prompt-only Cover at the same strength.
+> **From the team's notebook:** four adapters were trained, one per genre. Metal, the hardest genre for every approach, got a further run with more songs, which did not fix it. With or without LoRA, ACE-Step kept the melody about equally; with LoRA the style moved further for some genres and less for others. The adapter settings and the render settings are in the [notebook](https://drive.google.com/file/d/1Dla2cu2gUUUqLNOTJhoZto8DWdrKSGnK/view?usp=sharing).
 
 The comparison the plan asked for, LoRA versus prompt-only Cover at the same settings, can be run with the server as it is: set the adapter paths in `server/presets.yaml` and render the 12 gallery directions with and without them.
 
@@ -532,7 +532,7 @@ Headline: the mean over the 12 directions of the harmonic mean of judge and chro
 
 ### 8.3 Supplementary: automatic scores of the gallery renders
 
-> These are **automatic scores computed afterwards on the gallery files** (chroma and CLAP zero-shot), not results from the team's ACE-Step and MusicGen notebooks, which are the primary evaluation of those two models (to complete). They are kept here for the record and are **not** used on the site or in the presentation.
+> These are **automatic scores computed afterwards on the gallery files** (chroma and CLAP zero-shot), not results from the [team's ACE-Step and MusicGen notebook](https://drive.google.com/file/d/1Dla2cu2gUUUqLNOTJhoZto8DWdrKSGnK/view?usp=sharing), which is the primary evaluation of those two models. They are kept here for the record and are **not** used on the site or in the presentation.
 
 Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.json`).
 
@@ -588,8 +588,6 @@ Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.js
 
 ### 9.1 Architecture
 
-Full write-up: [`team-document/05_WEB_ARCHITECTURE.md`](team-document/05_WEB_ARCHITECTURE.md); deployment: [`team-document/06_DEPLOYMENT_STRATEGY.md`](team-document/06_DEPLOYMENT_STRATEGY.md).
-
 ```
 GitHub Pages (static site/)                                   The Mindscape app and team tools
 ┌──────────────────────────────────────────────────────┐      ┌──────────────────────────────────────┐
@@ -614,11 +612,11 @@ GitHub Pages (static site/)                                   The Mindscape app 
 | `model/vae/` | Data preparation, the VAE, training, evaluation, judges, transfer and ONNX export (§3–§8) |
 | `model/tests/` | 91 unit tests (data, audio, networks, training, transfer, vocoder) |
 | `orchestra/` | The orchestra GPT: data, training, evaluation, song → orchestra, tests and the notebook (§4.5) |
-| `server/` | The model server, the Mindscape app's engine: FastAPI, backends (`vae`, `musicgen`, `acestep`, `orchestra`, `mock`), presets, Colab notebook |
+| `server/` | The model server, the Mindscape app's engine: FastAPI, backends (`vae`, `musicgen`, `acestep`, `orchestra`, `mock`), presets |
 | `app/`, `Mindscape - *.bat` | The Mindscape app on Windows: install once, start; it serves the site at http://localhost:8000/ with every model on the visitor's GPU |
 | `scripts/` | `build_demo.py` (gallery and metrics), `check_site.py` (consistency checks), `parity/` (JS vs PyTorch) |
 | `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, wheel, player) |
-| `docs/` | This report, the project overview, `team-document/` (sections for the team's written document), `literature/`, `planning/` (history) and `engineering/` (the constitution and the AI-assistant guide); map in `docs/README.md` |
+| `docs/` | This report, `literature/` (the literature review) and `engineering/CONSTITUTION.md` (ids, presets, schemas, rules) |
 
 ### 9.3 Quality and reproducibility
 
@@ -667,7 +665,7 @@ GitHub Pages (static site/)                                   The Mindscape app 
 
 ## 12. Conclusion
 
-We built genre transfer four ways and measured the two we trained from scratch against a floor and a ceiling (full text: [`team-document/09_CONCLUSION.md`](team-document/09_CONCLUSION.md)):
+We built genre transfer four ways and measured the two we trained from scratch against a floor and a ceiling:
 - a **variational autoencoder** we designed and trained, which separates content from style in sound and runs in a browser (test 0.371 vs 0.143 unchanged and 0.471 references);
 - an **orchestra GPT** we designed and trained, which writes an orchestra around a tune with no paired data, by self-supervision on classical scores (95% of the tune kept; chord fit 0.747 vs 0.749 for real composers);
 - a **latent diffusion model** the team fine-tuned with LoRA, and an **autoregressive transformer** conditioned on the melody: the most realistic sound, at the cost of a GPU.
@@ -680,13 +678,12 @@ We built genre transfer four ways and measured the two we trained from scratch a
 
 ## 13. Team and contributions
 
-> **To complete (team):** names and roles. The plan's roles were: Data Engineer (data, licences, preprocessing), Data Scientists (diffusion track, VAE track, style embeddings and evaluation), Software Engineers (website, server), Data Visualizer (figures, slides) and DevOps (GPU environments).
-
 | Member | Role | Main contributions |
 |---|---|---|
-| David | Website | The static site, the VAE in the browser, the example player, the Mindscape app (GPU server and launchers), deployment |
-| William | Orchestra GPT | Data, model selection, training, evaluation and song pipeline of the orchestra GPT (§4.5) |
-| *(to complete)* | | |
+| David Velasco Herruzo | Website and deployment | The static site, the VAE in the browser, the example player, the Mindscape app (GPU server and launchers), deployment (§9) |
+| Diana Carolina Cordovez Young | VAE | The content/style VAE: data, model, training and evaluation (§4.2) |
+| William Yammine | Orchestra GPT | Data, model selection, training, evaluation and song pipeline of the orchestra GPT (§4.5) |
+| Oskar Szymon Kloczko | ACE-Step and MusicGen | LoRA fine-tuning of ACE-Step, the CLAP caption method for MusicGen, and their evaluation (§4.3, §4.4) |
 
 ---
 

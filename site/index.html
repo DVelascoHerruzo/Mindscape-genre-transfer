@@ -57,7 +57,7 @@
         <p class="dialog-sub">The Mindscape app runs every model on your own NVIDIA GPU, on any clip you upload: the VAE from its checkpoint (<a href="models/vae/best.pt" download>best.pt</a>), ACE-Step 1.5, MusicGen-Melody and the Orchestra GPT. Your clip only goes to your own computer.</p>
         <ol class="app-steps">
           <li><a id="appZip" href="#">Download Mindscape</a> and unzip it.</li>
-          <li>Double-click <code>Mindscape - Install.bat</code>, once. It downloads the models: about 25 GB and 20–40 minutes.</li>
+          <li>Double-click <code>Mindscape - Install.bat</code>, once. It downloads the models: about 30 GB.</li>
           <li>Double-click <code>Mindscape - Start.bat</code>. Mindscape opens with the models on your GPU.</li>
         </ol>
         <p class="fine">Windows 10 or 11 with an NVIDIA GPU of 8 GB or more (tested on an RTX 3080, 10 GB). Mac and Linux: see <a data-repo="app/README.md">app/README.md</a>. ACE-Step runs the base model until the team's LoRA adapters are added.</p>
@@ -152,7 +152,7 @@
               <label class="field" id="vaeWhereField" hidden><span>Run on</span>
                 <select id="vaeWhere">
                   <option value="browser">This browser (ONNX, Griffin-Lim)</option>
-                  <option value="gpu">Your GPU (PyTorch, best.pt)</option>
+                  <option value="gpu" id="vaeWhereGpu">Your GPU (PyTorch, best.pt)</option>
                 </select>
               </label>
               <label class="field vae-browser-only"><span>Target style</span>
@@ -233,7 +233,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <div><dt>Audio</dt><dd>44.1 kHz · 128 mels · hop 512 (BigVGAN's settings)</dd></div>
           <div><dt>Training crops</dt><dd>256 frames ≈ 3 s, genre-balanced</dd></div>
           <div><dt>Paired training</dt><dd>half the examples are the same notes re-played on another genre's instruments</dd></div>
-          <div><dt>Vocoder</dt><dd>Griffin-Lim, in the browser (the Python code can also use BigVGAN v2)</dd></div>
+          <div><dt>Vocoder</dt><dd>Griffin-Lim in the browser; BigVGAN v2 in the Mindscape app</dd></div>
           <div><dt>In the browser</dt><dd>ONNX encoder + decoder, mel and Griffin-Lim ported to JavaScript and checked against PyTorch (mel error &lt; 10<sup>−3</sup>)</dd></div>
           <div><dt>Checkpoint</dt><dd><a href="models/vae/best.pt" download>best.pt</a> (PyTorch, 32 MB): the same weights as the ONNX files; the Mindscape app runs it on your GPU</dd></div>
         </dl>
@@ -404,7 +404,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
             <li><b>Per-genre autoencoders mainly change timbre</b>; a mel-spectrogram model plus a vocoder is the cheap way to build one.</li>
             <li><b>No benchmark exists</b> for audio genre transfer, so evaluate with a trade-off, not one number.</li>
           </ul>
-          <p class="fine">From the <a data-repo="docs/literature/LIT_REVIEW_SUMMARY.md">review summary</a>.</p>
+          <p class="fine">From the <a data-repo="docs/literature/LITERATURE_REVIEW.md">literature review</a>.</p>
         </div>
         <div class="card">
           <h2>Ethics, data and licences</h2>
