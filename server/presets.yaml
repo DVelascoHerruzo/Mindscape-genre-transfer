@@ -41,3 +41,7 @@ ace-step-lora:
       jazz: null
       metal: null
       pop: null
+
+orchestra-gpt:                          # backends/orchestra.py runs server/orchestra_worker.py in its own environment
+  python: null                          # the orchestra environment's python (or ORCHESTRA_PYTHON; app/start.ps1 sets it)
+  home: null                            # a folder whose work/ holds model.pt (or ORCHESTRA_HOME); FluidSynth on PATH

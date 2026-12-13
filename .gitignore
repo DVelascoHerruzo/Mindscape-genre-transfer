@@ -23,6 +23,9 @@ checkpoints/
 *.midi
 # ...except published demo outputs (own or Creative Commons sources only, credited in the manifest)
 !site/demo/audio/**
+# ...and the two checkpoints the site publishes for the Mindscape app (docs/team-document/05_WEB_ARCHITECTURE.md)
+!site/models/vae/best.pt
+!site/models/orchestra/model.pt
 
 # OS / editor
 .DS_Store

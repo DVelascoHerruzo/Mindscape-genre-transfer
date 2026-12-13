@@ -8,8 +8,8 @@ Shared vocabulary, rules and schemas: [`docs/engineering/CONSTITUTION.md`](../do
 
 ```bash
 cd site
-python -m http.server 8000
-# open http://localhost:8000
+python -m http.server 8080
+# open http://localhost:8080 (port 8000 is the Mindscape app's)
 ```
 
 Serve it over http: the VAE runs in a Web Worker, which browsers do not start from `file://`. Opened from disk, the page still shows the views, but the gallery and the model cannot load.
@@ -23,11 +23,22 @@ If downloads stall locally (on our Windows test machine, `python -m http.server`
 | **VAE** (ours) | live, in the browser, on any upload or demo clip | `js/vae/`: a Web Worker runs `models/vae/encoder.onnx` and `decoder.onnx` with ONNX Runtime Web 1.31.1 (jsDelivr, WASM). The mel spectrogram, windowing and Griffin-Lim are ported from `model/vae/` and checked against PyTorch (`scripts/parity/`). The first run downloads 32 MB; a 30 s clip takes ≈ 1 s to analyse and ≈ 5–14 s to render (24 or 64 Griffin-Lim iterations) |
 | **ACE-Step 1.5 + LoRA** | the team's 12 examples (4 demo clips × 3 targets) | needs a GPU, so it is not run on the site. Choosing it disables upload and the strength ring; turning the wheel plays the example for that genre, and the clip's own genre plays the original |
 | **MusicGen-Melody** | the team's 12 examples | same as ACE-Step |
-| **Orchestra GPT** (ours) | described on Models and Results | a Python pipeline (Demucs, Basic Pitch, a GPT, FluidSynth) in [`orchestra/`](../orchestra/). Its test songs are copyrighted, so no audio is published |
+| **Orchestra GPT** (ours) | 3 examples: the jazz, metal and pop demo clips → classical | a Python pipeline (Demucs, Basic Pitch, a GPT, FluidSynth) in [`orchestra/`](../orchestra/), rendered by `scripts/build_orchestra_demo.py` |
 
-**Privacy wording must stay true:** nothing is uploaded anywhere. The VAE runs on the device; the ACE-Step, MusicGen and Orchestra GPT takes are files that ship with the site.
+**With the Mindscape app** ([`app/README.md`](../app/README.md)) every model runs live on the visitor's GPU instead, on any clip. `js/local.js` finds the app (the model server, [`server/`](../server/)):
+- by itself when the site is served by the app (http://localhost:8000/);
+- from GitHub Pages only after **Get the app → Connect to the app**. The choice is remembered.
 
-The team's model server ([`server/`](../server/)) is an experiment tool for rendering takes on a GPU; the site does not connect to it.
+`/health` says which models are ready. For those, `js/app.js` turns on upload, the strength ring (not for the Orchestra GPT) and Transform, and sends the clip to `/jobs`. The VAE gets a "Run on" choice: this browser (ONNX) or the GPU (PyTorch, `models/vae/best.pt`). ACE-Step without the team's LoRA is labelled "base model, no LoRA".
+
+**Installable.** `manifest.webmanifest`, `icons/` and `sw.js` (registered by `js/app-install.js`) make the site installable:
+- Pages, CSS and JS are network-first;
+- the VAE's files are cache-first;
+- audio streams, other sites, the API and `*.pt` are not cached.
+
+After one VAE run, the installed app transforms clips offline. The cache write is kept inside `event.waitUntil`: without it, Chrome stopped the idle worker after ~30 s and cut the VAE's 16 MB downloads.
+
+**Privacy wording must stay true:** nothing is uploaded anywhere. The VAE runs on the device; the other takes are files that ship with the site, or renders made by the Mindscape app on the visitor's own computer (it listens on 127.0.0.1 only).
 
 ## Views
 

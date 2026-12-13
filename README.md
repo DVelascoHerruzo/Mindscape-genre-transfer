@@ -8,6 +8,8 @@
 
 **Start here:** [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md), the whole project on one page.
 
+**Run the real models on your GPU (Windows, NVIDIA):** double-click `Mindscape - Install.bat` once, then `Mindscape - Start.bat`. See [`app/README.md`](app/README.md).
+
 **Deliverables:**
 - **Written document:** the team's document, whose sections are in [`docs/team-document/`](docs/team-document/), and the full report, [`docs/REPORT.md`](docs/REPORT.md).
 - **Code:** this repository.
@@ -24,9 +26,9 @@ Our answer to the brief: a system that moves the style of one genre onto a piece
 | Approach | What it is | On the site |
 |---|---|---|
 | **VAE** (ours) | A content/style variational autoencoder on log-mel spectrograms, trained from scratch (8.05 M parameters). Transfer moves the style code toward a target genre: `z_s' = (1 − s)·z_s + s·target` | **Runs live in your browser** (ONNX Runtime Web + Griffin-Lim) on any clip |
-| **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned by the team with genre LoRA adapters, using its *Cover* task | The team's 12 example renders (needs a GPU) |
-| **MusicGen-Melody** | An autoregressive transformer conditioned on a genre caption and the input's chromagram | The team's 12 example renders (needs a GPU) |
-| **Orchestra GPT** (ours) | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, and a GPT-2 trained from scratch on 986 orchestral MIDI pieces (3.47 M parameters) writes the orchestra around the melody. See [`orchestra/`](orchestra/) | The team's examples on the jazz, metal and pop demo clips → classical (needs a GPU for Demucs) |
+| **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned by the team with genre LoRA adapters, using its *Cover* task | The team's 12 example renders; live on your GPU in the Mindscape app (base model until the LoRA adapters are added) |
+| **MusicGen-Melody** | An autoregressive transformer conditioned on a genre caption and the input's chromagram | The team's 12 example renders; live on your GPU in the Mindscape app |
+| **Orchestra GPT** (ours) | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, and a GPT-2 trained from scratch on 986 orchestral MIDI pieces (3.47 M parameters) writes the orchestra around the melody. See [`orchestra/`](orchestra/) | The team's examples on the jazz, metal and pop demo clips → classical; any clip in the Mindscape app |
 
 The three audio models share four genres, **classical, jazz, metal and pop** (12 transfer directions). The orchestra GPT does one direction: a song with a melody → classical orchestra.
 
@@ -37,14 +39,18 @@ The three audio models share four genres, **classical, jazz, metal and pop** (12
 - **Models:** architecture, data and training of all four approaches.
 - **Results:** the VAE's evaluation on held-out pieces and the orchestra GPT's test against real composers and a simple rule.
 - **About:** how the project maps onto the brief, the literature in short, ethics, licences and credits.
+- **Get the app** (top right): install the site as an app (it then runs the VAE offline too), or connect to the **Mindscape app** on your computer, which runs all four models on your own GPU, on any clip: the VAE from its checkpoint (`site/models/vae/best.pt`), ACE-Step 1.5, MusicGen-Melody and the Orchestra GPT.
 
-**Nothing is uploaded:** the VAE runs on your device, and the ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files.
+**Nothing is uploaded:** the VAE runs on your device, the ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files, and the Mindscape app only listens to your own computer.
 
 ## Repository layout
 
 ```
 .
 ├── README.md                       ← you are here
+├── Mindscape - Install.bat         ← the Mindscape app, Windows: install the models once (app/install.ps1)
+├── Mindscape - Start.bat           ← … then start it: http://localhost:8000/ (app/start.ps1)
+├── app/                            ← the app's installer, launcher and README
 ├── docs/                           ← map: docs/README.md
 │   ├── PROJECT_OVERVIEW.md         ← the whole project on one page: start here
 │   ├── REPORT.md                   ← the full report: data, architectures, experiments, embeddings, transfer, evaluation, ethics
@@ -55,7 +61,7 @@ The three audio models share four genres, **classical, jazz, metal and pop** (12
 ├── model/                          ← the VAE: data, training, evaluation, transfer (see model/README.md)
 │   └── vae/export_web.py           ← exports the trained VAE to ONNX + vae_meta.json for the site
 ├── orchestra/                      ← the orchestra GPT: data, training, evaluation, song → orchestra (see orchestra/README.md)
-├── server/                         ← the team's GPU experiment server (FastAPI + Colab); the site does not use it
+├── server/                         ← the model server (FastAPI): the Mindscape app's engine, also the team's Colab tool
 ├── scripts/
 │   ├── build_demo.py               ← builds the gallery (MP3s), metrics.json and manifest.json
 │   ├── build_orchestra_demo.py     ← renders the Orchestra GPT's examples and adds them to the manifest
@@ -64,7 +70,9 @@ The three audio models share four genres, **classical, jazz, metal and pop** (12
 ├── site/                           ← the static site (GitHub Pages), see site/README.md
 │   ├── index.html, css/, js/       ← js/config.js is the single source of genres, presets and methods
 │   ├── js/vae/                     ← the VAE in a Web Worker (mel, ONNX, Griffin-Lim)
-│   ├── models/vae/                 ← encoder.onnx, decoder.onnx, vae_meta.json
+│   ├── models/vae/                 ← encoder.onnx, decoder.onnx, vae_meta.json, best.pt (the PyTorch checkpoint)
+│   ├── models/orchestra/           ← model.pt (the Orchestra GPT, for the app)
+│   ├── manifest.webmanifest, sw.js ← installable app; works offline for the VAE
 │   └── demo/                       ← manifest.json, audio/ (MP3 gallery), metrics.json (kept, not shown)
 └── .github/workflows/
     ├── pages.yml                   ← deploys site/ when a PR into prod is merged
@@ -75,8 +83,8 @@ The three audio models share four genres, **classical, jazz, metal and pop** (12
 
 ```bash
 cd site
-python -m http.server 8000
-# open http://localhost:8000
+python -m http.server 8080
+# open http://localhost:8080  (port 8000 is the Mindscape app's)
 ```
 
 It must be served over http: the VAE runs in a Web Worker, which browsers do not start from `file://`.

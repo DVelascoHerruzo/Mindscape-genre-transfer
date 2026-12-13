@@ -8,8 +8,12 @@ Environment
   MINDSCAPE_KEY       if set, every request except /health needs the header X-Mindscape-Key
   MINDSCAPE_ORIGINS   extra allowed browser origins, comma-separated
   MINDSCAPE_PRESETS   a YAML file merged over server/presets.yaml (e.g. LoRA paths on Colab)
-  MINDSCAPE_VAE_CKPT  the VAE checkpoint (default model/runs/demo/best.pt)
+  MINDSCAPE_VAE_CKPT  the VAE checkpoint (default model/runs/demo/best.pt, else site/models/vae/best.pt)
   ACESTEP_ROOT        the ACE-Step 1.5 checkout
+  ORCHESTRA_PYTHON    the orchestra environment's python; ORCHESTRA_HOME: its folder (see backends/orchestra.py)
+  MINDSCAPE_SITE      "0" to stop serving site/ at / (by default the server is also the Mindscape app's web server)
+
+app/start.ps1 sets all of these for the Mindscape app (Windows); app/README.md explains it.
 """
 
 import inspect
@@ -37,6 +41,7 @@ import yaml
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
 from .backends.base import ffmpeg
@@ -94,12 +99,28 @@ def make_backend(model_id):
     if model_id == "ace-step-lora":
         from .backends.acestep import AceStepBackend
         return AceStepBackend(settings, CONFIG)
+    if model_id == "orchestra-gpt":
+        from .backends.orchestra import OrchestraBackend
+        return OrchestraBackend(settings, CONFIG)
     raise ValueError(f"unknown model {model_id!r}")
 
 
 SERVER_MODELS = [m["id"] for m in CONFIG["methods"] if "server" in m["runs"]]
 WANTED = [m.strip() for m in os.environ.get("MINDSCAPE_MODELS", ",".join(SERVER_MODELS)).split(",") if m.strip()]
 BACKENDS = {m: make_backend(m) for m in WANTED if m in SERVER_MODELS}
+TARGETS = {m["id"]: m.get("targets") or GENRES for m in CONFIG["methods"]}
+GPU = {"name": None}
+
+
+def find_gpu():
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            GPU["name"] = torch.cuda.get_device_name(0)
+            GPU["gb"] = round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1)
+    except Exception:  # no torch or no driver: the page says "CPU"
+        pass
 
 
 def load_all():
@@ -221,6 +242,7 @@ def check_key(x_mindscape_key: str = Header(default=None)):
 
 @app.on_event("startup")
 def startup():
+    find_gpu()
     threading.Thread(target=load_all, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=janitor, daemon=True).start()
@@ -230,7 +252,9 @@ def startup():
 def health():
     return {
         "ok": True,
+        "app": "mindscape",
         "version": VERSION,
+        "gpu": GPU,
         "genres": GENRES,
         "models": {m: b.status() for m, b in BACKENDS.items()},
         "limits": LIMITS,
@@ -250,6 +274,8 @@ async def create_job(file: UploadFile = File(...), model: str = Form(...), targe
         raise HTTPException(503, f"{model} is not ready: {backend.reason}")
     if target not in GENRES:
         raise HTTPException(400, f"target must be one of {GENRES}")
+    if target not in TARGETS.get(model, GENRES):
+        raise HTTPException(400, f"{model} only goes to {', '.join(TARGETS[model])}")
     if preset is not None and preset not in PRESET_IDS:
         raise HTTPException(400, f"preset must be one of {PRESET_IDS}")
     if preset is None and (strength is None or not 0 <= strength <= 1):
@@ -311,3 +337,9 @@ def get_audio(job_id: str):
 
     name = f"mindscape-{job['params']['model']}-{job['params']['target']}.wav"
     return FileResponse(job["output"], media_type="audio/wav", filename=name, background=BackgroundTask(forget))
+
+
+# The site itself, so the Mindscape app is one address (http://localhost:8000/) with no cross-origin calls.
+# Mounted last: the API routes above take precedence.
+if os.environ.get("MINDSCAPE_SITE", "1") != "0":
+    app.mount("/", StaticFiles(directory=ROOT / "site", html=True), name="site")
