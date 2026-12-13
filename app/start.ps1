@@ -5,7 +5,8 @@ then opens it at http://localhost:8000/. Double-click "Mindscape - Start.bat", o
   powershell -ExecutionPolicy Bypass -File app\start.ps1 [-Models "vae,musicgen"] [-Port 8000] [-NoBrowser]
 
 It uses what app\install.ps1 put in %LOCALAPPDATA%\Mindscape. Each path can be overridden with an environment
-variable, for a machine set up by hand: ACESTEP_ROOT, ORCHESTRA_PYTHON, ORCHESTRA_HOME, FLUIDSYNTH_BIN, HF_HOME.
+variable, for a machine set up by hand: ACESTEP_ROOT, ORCHESTRA_PYTHON, ORCHESTRA_HOME, FLUIDSYNTH_BIN, HF_HOME,
+MINDSCAPE_BIGVGAN (the VAE's vocoder; Griffin-Lim without it).
 The server listens on 127.0.0.1 only: no other computer can reach it. Stop it with Ctrl+C or by closing the window.
 #>
 param(
@@ -44,6 +45,9 @@ $env:ACESTEP_ROOT = $ace
 if (-not $env:ORCHESTRA_PYTHON) { $env:ORCHESTRA_PYTHON = Join-Path $Dir 'orchestra-env\Scripts\python.exe' }
 if (-not $env:ORCHESTRA_HOME) { $env:ORCHESTRA_HOME = Join-Path $Dir 'orchestra' }
 if (-not $env:HF_HOME) { $env:HF_HOME = Join-Path $Dir 'hf' } # model downloads stay outside the repository
+if (-not $env:MINDSCAPE_BIGVGAN -and (Test-Path (Join-Path $Dir 'bigvgan\bigvgan_generator.pt'))) {
+  $env:MINDSCAPE_BIGVGAN = Join-Path $Dir 'bigvgan'
+}
 $fsBin = $env:FLUIDSYNTH_BIN
 if (-not $fsBin) {
   $exe = Get-ChildItem (Join-Path $Dir 'fluidsynth') -Recurse -Filter fluidsynth.exe -ErrorAction SilentlyContinue | Select-Object -First 1

@@ -38,7 +38,7 @@ That makes 12 directions (source → target, source ≠ target). The VAE checkpo
 
 | id | Label | What it is | Runs where | Licence |
 |---|---|---|---|---|
-| `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **Live in the browser** (ONNX) on any clip; in the Mindscape app also on the GPU (PyTorch, `site/models/vae/best.pt`) | our code; BigVGAN MIT |
+| `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim in the browser; BigVGAN v2 in the Mindscape app | **Live in the browser** (ONNX) on any clip; in the Mindscape app also on the GPU (PyTorch, `site/models/vae/best.pt`) | our code; BigVGAN MIT |
 | `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | On the site: the team's 12 example renders (demo clips). Rendered on a GPU (team notebooks; the server). Live in the Mindscape app (base model until the LoRA paths are set) | MIT |
 | `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | On the site: the team's 12 example renders (demo clips). Rendered on a GPU. Live in the Mindscape app | code MIT, **weights CC BY-NC 4.0** |
 | `orchestra-gpt` | Orchestra GPT | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, a GPT-2 **trained from scratch** on 986 orchestral MIDI pieces writes the orchestra (`orchestra/`) | On the site: the team's examples toward classical (`targets: ["classical"]`) on the demo clips where it hears a melody. Rendered with `scripts/build_orchestra_demo.py` (GPU for Demucs; FluidSynth). Live in the Mindscape app (`server/backends/orchestra.py`, `site/models/orchestra/model.pt`) | our code; dataset MIT; Demucs MIT; Basic Pitch Apache-2.0 |
@@ -203,4 +203,4 @@ The server (§4.2) is also the **Mindscape app** (`app/`, `Mindscape - Install.b
 | Transfer mechanism | `docs/REPORT.md` §7: VAE `z_s` interpolation; ACE-Step *Cover* + LoRA; MusicGen melody conditioning; site → Studio |
 | Evaluation | `docs/REPORT.md` §8, `model/README.md`, `orchestra/work/test.json`, the team notebooks; site → Results |
 | Ethics | §5, `docs/REPORT.md` §10; site → About |
-| Deliverables: document · code · presentation | `docs/REPORT.md` and the paste-ready sections in `docs/team-document/` · this repo · the presentation (in the team's Canva; not in git) and the site (deep links such as `#compare`, `#results`) |
+| Deliverables: document · code · presentation | `docs/REPORT.md` and the team's document · this repo · the presentation (in the team's Canva; not in git) and the site (deep links such as `#compare`, `#results`) |

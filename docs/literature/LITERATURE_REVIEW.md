@@ -2,9 +2,9 @@
 
 **Advanced AI · Group Project II: Exploring Style Transfer in Music Generation**
 IE University · Version 3 (primary literature-review deliverable) · 9 November 2026
-Authors: *[group members]*
+Authors: David Velasco Herruzo, Diana Carolina Cordovez Young, William Yammine, Oskar Szymon Kloczko
 
-> Companion documents: the extended evidence version with ≈150 sources is [LITERATURE_REVIEW_Extended.md](LITERATURE_REVIEW_Extended.md) (v2), and a one-page quick reference is [LIT_REVIEW_SUMMARY.md](LIT_REVIEW_SUMMARY.md). The project is defined in [`Advanced AI Project.md`](../planning/Advanced%20AI%20Project.md).
+> Written in November 2026, before the models were built: it plans classical ↔ rock first. What was built (classical, jazz, metal and pop, four approaches) is in [`REPORT.md`](../REPORT.md).
 
 ---
 

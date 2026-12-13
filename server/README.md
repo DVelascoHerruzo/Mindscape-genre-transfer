@@ -13,21 +13,6 @@ The contract (ids, presets, API) is in [`docs/engineering/CONSTITUTION.md`](../d
 Genres, presets and the strength → parameter mapping are read from [`site/js/config.js`](../site/js/config.js),
 so the site and the server cannot drift apart. Server-only settings live in [`presets.yaml`](presets.yaml).
 
-## Run it on Colab (the team's rendering tool)
-
-Open [`colab/Mindscape_model_server.ipynb`](colab/Mindscape_model_server.ipynb) in Colab with a
-T4 GPU and run the cells in order. The notebook:
-
-1. clones this repository;
-2. copies `best.pt` (the VAE checkpoint) and the LoRA adapters from your Drive;
-3. optionally installs ACE-Step 1.5;
-4. starts the server with a random access key;
-5. opens a Cloudflare quick tunnel and prints its address and the key.
-
-Call that address with the API below (header `X-Mindscape-Key`). The notebook's printed site link
-(`?server=…#key=…`) belongs to an earlier version of the site: today the site only connects to a server on
-the visitor's own computer (the Mindscape app). The notebook also predates the Orchestra GPT backend.
-
 ## Run it locally
 
 ```bash
@@ -43,7 +28,7 @@ Then open http://localhost:8000/ (the server serves `site/` too; `MINDSCAPE_SITE
 Use the Mindscape app: [`app/README.md`](../app/README.md) (`Mindscape - Install.bat` once, then
 `Mindscape - Start.bat`). It runs this server with ACE-Step 1.5's environment, the orchestra environment and
 FluidSynth, on 127.0.0.1 only, keeps model downloads in `%LOCALAPPDATA%\Mindscape\hf`, and opens
-http://localhost:8000/. 2026-12-13, RTX 3080: all four models ready on CUDA; a 29 s clip took 0.5–1.2 s (VAE),
+http://localhost:8000/. 2026-12-13, RTX 3080: all four models ready on CUDA; a 29 s clip took 1.7 s (VAE with BigVGAN; 0.5–1.2 s with Griffin-Lim),
 10–15 s (ACE-Step, no LoRA), 24–38 s (Orchestra GPT) and 51–54 s (MusicGen).
 
 Without a GPU, test the plumbing with the mock backends: they return an EQ'd copy of the input.
@@ -60,7 +45,7 @@ MINDSCAPE_MOCK=musicgen,ace-step-lora python -m uvicorn server.app:app --port 80
 | `MINDSCAPE_MOCK` | backends to replace by the mock, e.g. `musicgen,ace-step-lora` |
 | `MINDSCAPE_KEY` | if set, every request except `/health` needs the header `X-Mindscape-Key` |
 | `MINDSCAPE_ORIGINS` | extra allowed browser origins, comma-separated (GitHub Pages and localhost are always allowed) |
-| `MINDSCAPE_PRESETS` | a YAML file merged over `presets.yaml`, e.g. LoRA paths on Colab |
+| `MINDSCAPE_PRESETS` | a YAML file merged over `presets.yaml`, e.g. LoRA paths |
 | `MINDSCAPE_VAE_CKPT` | the VAE checkpoint (default `model/runs/demo/best.pt`, else the published `site/models/vae/best.pt`) |
 | `ORCHESTRA_PYTHON`, `ORCHESTRA_HOME` | the Orchestra GPT's environment and a folder whose `work/` holds `model.pt` (copied from `site/models/orchestra/` if missing); FluidSynth on PATH |
 | `MINDSCAPE_SITE` | `0` = don't serve `site/` at `/` |
@@ -70,13 +55,13 @@ MINDSCAPE_MOCK=musicgen,ace-step-lora python -m uvicorn server.app:app --port 80
 
 | id | Backend | Needs | Strength preset → parameter |
 |---|---|---|---|
-| `vae` | `backends/vae.py`, reuses `model/vae` | `best.pt`; BigVGAN if downloaded (`python -m vae.vocoder --download` in `model/`), else Griffin-Lim | `style_mix` 0.4 / 0.7 / 1.0 |
+| `vae` | `backends/vae.py`, reuses `model/vae` | `best.pt`; BigVGAN if downloaded (`python -m vae.vocoder --download` in `model/`, or the folder in `MINDSCAPE_BIGVGAN`, which the app sets), else Griffin-Lim | `style_mix` 0.4 / 0.7 / 1.0 |
 | `musicgen` | `backends/musicgen.py`, transformers `MusicgenMelodyForConditionalGeneration` | GPU recommended; weights CC BY-NC 4.0 | `guidance_scale` 2.0 / 3.0 / 4.5 |
 | `ace-step-lora` | `backends/acestep.py`, ACE-Step 1.5 *Cover* task | CUDA GPU, an ACE-Step 1.5 checkout, PEFT LoRA folders | `audio_cover_strength` 0.6 / 0.4 / 0.2 and `cover_noise_strength` 0.4 / 0.3 / 0.2 (presets.yaml) |
 | `orchestra-gpt` | `backends/orchestra.py` → `orchestra_worker.py` in the orchestra environment: Demucs + Basic Pitch, the GPT, FluidSynth | `model.pt`, FluidSynth; classical only | none (the strength does not apply) |
 
 ACE-Step and MusicGen get a caption for the target genre from `site/js/config.js` → `captions`
-(the same captions the site sends to the Hugging Face Spaces); a `captions:` map in `presets.yaml`
+(the site shows the same captions); a `captions:` map in `presets.yaml`
 overrides them on the server only. A prompt typed on the site is appended to it.
 
 
@@ -92,7 +77,7 @@ overrides them on the server only. A prompt typed on the site is appended to it.
 > ACE-Step needed `cover_noise_strength` (see presets.yaml for the sweep); MusicGen needed a fix
 > for transformers 4.57, which dropped the melody and text conditioning
 > (`keep_conditioning_on_first_step` in backends/musicgen.py). Not tested here: the LoRA path (no
-> adapter on this machine) and the Colab notebook.
+> adapter on this machine).
 
 ## API
 
