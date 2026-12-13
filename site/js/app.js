@@ -1,7 +1,9 @@
 /* Mindscape site: routing and the Studio (clip × target × strength × model → takes).
    The VAE runs live in the browser on any clip. ACE-Step + LoRA, MusicGen and the Orchestra GPT play the examples
    the team rendered (demo clips only): turning the wheel plays that model's example for the chosen genre.
-   A model with "targets" in config.js (the Orchestra GPT: classical) has examples toward those genres only.
+   With the Mindscape app running on this computer (js/local.js), every model it has ready runs live on the
+   visitor's GPU instead, on any clip; the VAE can then run in the browser or on the GPU (PyTorch, best.pt).
+   A model with "targets" in config.js (the Orchestra GPT: classical) only goes to those genres.
    Vocabulary and rules: docs/engineering/CONSTITUTION.md. Data: js/config.js, demo/manifest.json. */
 (function () {
   'use strict';
@@ -18,9 +20,17 @@
   const genre = (id) => CFG.genres.find((g) => g.id === id);
   const method = (id) => CFG.methods.find((m) => m.id === id);
   const preset = (id) => CFG.presets.find((p) => p.id === id);
-  /* A model that runs here (the VAE) vs one that only has the team's pre-rendered examples. */
-  const isLive = (id) => method(id).runs.includes('browser');
+  /* A model that runs here (the VAE in the browser, or any model the Mindscape app has ready on this
+     computer's GPU) vs one that only has the team's pre-rendered examples. */
+  const local = window.MSLocal;
+  const inBrowser = (id) => method(id).runs.includes('browser');
+  const onGpu = (id) => local.ready(id);
+  const isLive = (id) => inBrowser(id) || onGpu(id);
   const isExamples = (id) => !isLive(id);
+  /* Where a live model runs now: the VAE stays in the browser unless the visitor picks the GPU. */
+  const runsOnGpu = (id) => onGpu(id) && (!inBrowser(id) || $('#vaeWhere').value === 'gpu');
+  const hasStrength = (id) => Object.keys(method(id).params || {}).length > 0;
+  const noLora = (id) => id === 'ace-step-lora' && /no LoRA/i.test((local.model(id) || {}).detail || '');
   const targetsOf = (id) => method(id).targets || CFG.genres.map((g) => g.id);
   /* Demo clips that have this model's examples (all four for ACE-Step and MusicGen). */
   const sourcesFor = (id) => (state.manifest ? state.manifest.sources.filter((s) => s.outputs && s.outputs[id]) : []);
@@ -130,6 +140,9 @@
 
   /* ---------------- models ---------------- */
   function methodStatus(id) {
+    if (runsOnGpu(id)) {
+      return { cls: 'ok', text: 'On your GPU', reason: `Runs in the Mindscape app on ${local.gpu || 'this computer'}${noLora(id) ? ' · base model, without the team\'s LoRA' : ''}.` };
+    }
     if (isLive(id)) {
       const ok = window.MSVae.supported();
       return ok.ok ? { cls: 'ok', text: 'In your browser' } : { cls: 'off', text: 'Unavailable here', reason: ok.reason };
@@ -165,10 +178,28 @@
     });
   }
 
+  /* A model's one-line description; on the GPU it is no longer "the team's examples". */
+  function tagline(id) {
+    const t = method(id).tagline;
+    if (!onGpu(id) || inBrowser(id)) return t;
+    const base = t.replace(/ · the team's examples$/, '');
+    return noLora(id) ? base.replace(/, fine-tuned with genre LoRAs/, '') + ' · base model (no LoRA)' : base;
+  }
+
+  /* What the app runs for this model, in one line (the Studio's model options). */
+  function gpuNote(id) {
+    const m = local.model(id) || {};
+    const where = `Runs in the Mindscape app on ${local.gpu || 'this computer'}: the clip goes to this computer only.`;
+    if (id === 'ace-step-lora') return `${where} ACE-Step 1.5 turbo, Cover task${noLora(id) ? ', without the team\'s LoRA (not installed): the base model' : ' with the team\'s LoRA'}. The strength ring sets how closely it follows the clip.`;
+    if (id === 'musicgen') return `${where} MusicGen-Melody follows the clip's melody (chroma) and a caption for the genre; the strength ring sets how strongly it follows the caption.`;
+    if (id === 'orchestra-gpt') return `${where} ${m.detail || 'Demucs + Basic Pitch hear the melody, the GPT writes the orchestra'}. It needs a clear singer or lead instrument, and only goes to Classical.`;
+    return where;
+  }
+
   /* Picking an examples model needs a demo clip it has examples for, and a genre it goes to. */
   async function selectMethod(id) {
     state.method = id;
-    if (isExamples(id) && !targetsOf(id).includes(state.target)) state.target = targetsOf(id)[0];
+    if (!targetsOf(id).includes(state.target)) state.target = targetsOf(id)[0];
     syncSelection();
     if (!isExamples(id) || !state.manifest) return;
     const ok = sourcesFor(id);
@@ -189,19 +220,25 @@
       b.setAttribute('aria-checked', String(on));
       b.tabIndex = on ? 0 : -1;
       const s = methodStatus(b.dataset.method);
+      $('.method-tag', b).textContent = tagline(b.dataset.method);
       const el = $('[data-status]', b);
       el.className = 'status ' + s.cls;
       el.textContent = s.text;
       b.title = s.reason || '';
     });
     const examples = isExamples(state.method);
-    $('#optsVae').hidden = examples;
+    const gpu = runsOnGpu(state.method);
+    $('#optsVae').hidden = state.method !== 'vae';
+    $('#vaeWhereField').hidden = !onGpu('vae');
+    $$('.vae-browser-only').forEach((el) => { el.hidden = state.method === 'vae' && gpu; });
     $('#optsExamples').hidden = !examples;
-    // Uploads only make sense for the model that runs here.
+    $('#optsGpu').hidden = !(gpu && state.method !== 'vae');
+    if (gpu) $('#optsGpuText').textContent = gpuNote(state.method);
+    // Uploads only make sense for a model that runs here.
     $('#dropzone').classList.toggle('is-off', examples);
     $('#fileInput').disabled = examples;
     $('#dropNote').hidden = !examples;
-    wheel.setPresetsEnabled(!examples);
+    wheel.setPresetsEnabled(!examples && hasStrength(state.method));
   }
 
   /* ---------------- clips ---------------- */
@@ -284,7 +321,7 @@
         if (t !== c.genre && genre(t)) state.takes.push({ key: `reference|${t}`, clipId: c.id, method: 'reference', target: t, preset: null, url, kind: 'reference', ext: 'mp3' });
       });
       if (state.target === c.genre) {
-        const can = isExamples(state.method) ? targetsOf(state.method) : CFG.genres.map((g) => g.id);
+        const can = targetsOf(state.method);
         state.target = (can.find((g) => g !== c.genre) || CFG.genres.find((g) => g.id !== c.genre).id);
         wheel.setGenre(state.target);
       }
@@ -385,10 +422,14 @@
 
   /* ---------------- selection → current take ---------------- */
   function takeKey(m, t, p, variant) { return `${m}|${t}|${p}|${variant || ''}`; }
-  function variantFor(m) { return m === 'vae' ? $('#vaeStyle').value + ':' + $('#vaeQuality').value : ''; }
+  function variantFor(m) {
+    if (runsOnGpu(m)) return 'gpu';
+    return m === 'vae' ? $('#vaeStyle').value + ':' + $('#vaeQuality').value : '';
+  }
+  const presetFor = (m) => (hasStrength(m) ? state.preset : null);
 
   function findTake() {
-    const live = state.takes.find((t) => t.kind === 'live' && t.key === takeKey(state.method, state.target, state.preset, variantFor(state.method)));
+    const live = state.takes.find((t) => t.kind === 'live' && t.key === takeKey(state.method, state.target, presetFor(state.method), variantFor(state.method)));
     if (live) return live;
     return state.takes.find((t) => t.kind === 'gallery' && t.method === state.method && t.target === state.target) || null;
   }
@@ -561,9 +602,15 @@
     }
     if (!state.clip) return { label: 'Choose a clip', disabled: true, where: 'Upload a clip or pick a demo clip to start.' };
     const s = methodStatus(m);
-    const what = `Transform to ${genre(state.target).label}`;
+    const what = m === 'orchestra-gpt' ? 'Write the orchestra' : `Transform to ${genre(state.target).label}`;
     if (s.cls !== 'ok') return { label: what, disabled: true, where: s.reason };
+    if (!targetsOf(m).includes(state.target)) {
+      return { label: `Turn the wheel to ${targetsOf(m).map((g) => genre(g).label).join(', ')}`, disabled: true, where: `${method(m).short} only writes toward ${targetsOf(m).map((g) => genre(g).label).join(', ')}.` };
+    }
     if (state.target === state.clip.genre) return { label: what, disabled: true, where: 'This clip is already this genre: turn the wheel to another one.' };
+    if (runsOnGpu(m)) {
+      return { label: what, where: `On your GPU (${local.gpu || 'this computer'}) through the Mindscape app · the clip goes to this computer only${noLora(m) ? ' · base model, no LoRA' : ''}` };
+    }
     const note = window.MSVae.info ? 'Runs on this device · nothing is uploaded' : 'Runs on this device · first run downloads the model (32 MB) · nothing is uploaded';
     return { label: what, where: note };
   }
@@ -574,7 +621,7 @@
     $('#runLabel').textContent = state.busy ? state.busy : plan.label;
     btn.disabled = !!state.busy || !!plan.disabled;
     const mini = $('#runWhere').dataset.mini;
-    $('#runWhere').textContent = (isLive(state.method) && mini) || plan.where || '';
+    $('#runWhere').textContent = (inBrowser(state.method) && !runsOnGpu(state.method) && mini) || plan.where || '';
   }
 
   function setBusy(label, fraction) {
@@ -589,33 +636,46 @@
     renderRun();
   }
 
+  /* The VAE in this browser: ONNX in a Web Worker, Griffin-Lim in JavaScript. */
+  async function runBrowser(c, target, p, stage) {
+    stage('Loading the VAE', 0);
+    if (!c.analysis) {
+      if (!c.analysing || c.analysisError) { showMiniStatus(''); analyse(c); }
+      await c.analysing;
+    }
+    const { example } = vaeTargetIndex();
+    const out = await window.MSVae.render(c.id, {
+      target, strength: Number(method('vae').params[p].style_mix), example, iterations: Number($('#vaeQuality').value),
+    }, (s, f) => stage(s === 'Vocoder' ? 'Vocoder (Griffin-Lim)' : s, f));
+    state.moved = out;
+    return { blob: window.MSWav.toWav(monoBuffer(out.wav, out.sampleRate)), where: 'in your browser' };
+  }
+
+  /* Any model on this computer's GPU, through the Mindscape app (server/app.py). */
+  async function runGpu(c, m, target, p, stage) {
+    stage('Sending the clip to the app', 0);
+    const out = await local.transform(c.file, c.file.name, { model: m, target, preset: hasStrength(m) ? p : 'balanced' }, stage);
+    const heard = out.detail && out.detail.heard ? ` · heard ${out.detail.heard}` : '';
+    return { blob: out.blob, where: `on your GPU${noLora(m) ? ' · base model, no LoRA' : ''}${heard}`, seconds: out.seconds };
+  }
+
   async function run() {
     const plan = runPlan();
     if (plan.disabled || state.busy || !isLive(state.method)) return;
-    const c = state.clip, m = state.method, target = state.target, p = state.preset;
+    const c = state.clip, m = state.method, target = state.target, p = presetFor(state.method);
     const variant = variantFor(m);
     const t0 = performance.now();
     const stage = (label, f) => setBusy(label, f);
     try {
-      stage('Loading the VAE', 0);
-      if (!c.analysis) {
-        if (!c.analysing || c.analysisError) { showMiniStatus(''); analyse(c); }
-        await c.analysing;
-      }
-      const { example } = vaeTargetIndex();
-      const out = await window.MSVae.render(c.id, {
-        target, strength: Number(method('vae').params[p].style_mix), example, iterations: Number($('#vaeQuality').value),
-      }, (s, f) => stage(s === 'Vocoder' ? 'Vocoder (Griffin-Lim)' : s, f));
-      const blob = window.MSWav.toWav(monoBuffer(out.wav, out.sampleRate));
-      state.moved = out;
+      const out = runsOnGpu(m) ? await runGpu(c, m, target, p, stage) : await runBrowser(c, target, p, stage);
       if (state.clip !== c) return; // the clip changed while running
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(out.blob);
       const key = takeKey(m, target, p, variant);
       const old = state.takes.find((t) => t.key === key);
       if (old) { URL.revokeObjectURL(old.url); state.takes.splice(state.takes.indexOf(old), 1); }
-      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob, kind: 'live', where: 'in your browser', ext: 'wav', seconds: (performance.now() - t0) / 1000 };
+      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob: out.blob, kind: 'live', where: out.where, ext: 'wav', seconds: out.seconds || (performance.now() - t0) / 1000 };
       state.takes.unshift(take);
-      state.method = m; state.target = target; state.preset = p;
+      state.method = m; state.target = target; if (p) state.preset = p;
       state.current = take;
       state.ab = 'styled';
       setBusy(false);
@@ -648,6 +708,9 @@
     seek.addEventListener('input', () => { seeking = true; player.seek((Number(seek.value) / 1000) * player.duration); });
     seek.addEventListener('change', () => { seeking = false; });
     $('#vaeStyle').addEventListener('change', syncSelection);
+    $('#vaeWhere').addEventListener('change', syncSelection);
+    $('#dropNoteApp').addEventListener('click', () => window.MSApp && window.MSApp.open());
+    local.onChange(() => syncSelection());
     $('#vaeQuality').addEventListener('change', syncSelection);
     $$('[data-repo]').forEach((a) => { a.href = repoUrl(a.dataset.repo); a.target = '_blank'; a.rel = 'noopener'; });
 
@@ -700,6 +763,7 @@
       owner: () => state.owner, onOwn: (o) => { state.owner = o; },
     });
     requestAnimationFrame(meter);
+    local.start();
     window.MSDebug = { state, player, selectMethod };
   }
 

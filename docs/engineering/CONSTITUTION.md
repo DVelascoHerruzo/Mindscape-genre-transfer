@@ -2,7 +2,7 @@
 
 **The rules every part of the project follows, so the site, the server, the models and the documents stay consistent.** Read this before you change any of them. If you have to break a rule, change it here first and say why in the commit.
 
-Last updated: 13 December 2026 (four approaches: VAE, ACE-Step + LoRA, MusicGen, orchestra GPT; the site runs the VAE live and plays the team's ACE-Step, MusicGen and Orchestra GPT examples).
+Last updated: 13 December 2026 (four approaches: VAE, ACE-Step + LoRA, MusicGen, orchestra GPT; the site runs the VAE live and plays the team's ACE-Step, MusicGen and Orchestra GPT examples; the Mindscape app runs all four on the visitor's GPU, §4.5).
 
 ---
 
@@ -38,10 +38,10 @@ That makes 12 directions (source → target, source ≠ target). The VAE checkpo
 
 | id | Label | What it is | Runs where | Licence |
 |---|---|---|---|---|
-| `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **Live in the browser** (ONNX) on any clip; also the experiment server | our code; BigVGAN MIT |
-| `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | On the site: the team's 12 example renders (demo clips). Rendered on a GPU (team notebooks; the experiment server) | MIT |
-| `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | On the site: the team's 12 example renders (demo clips). Rendered on a GPU | code MIT, **weights CC BY-NC 4.0** |
-| `orchestra-gpt` | Orchestra GPT | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, a GPT-2 **trained from scratch** on 986 orchestral MIDI pieces writes the orchestra (`orchestra/`) | On the site: the team's examples toward classical (`targets: ["classical"]`) on the demo clips where it hears a melody. Rendered with `orchestra compose` (GPU for Demucs; FluidSynth) | our code; dataset MIT; Demucs MIT; Basic Pitch Apache-2.0 |
+| `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **Live in the browser** (ONNX) on any clip; in the Mindscape app also on the GPU (PyTorch, `site/models/vae/best.pt`) | our code; BigVGAN MIT |
+| `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | On the site: the team's 12 example renders (demo clips). Rendered on a GPU (team notebooks; the server). Live in the Mindscape app (base model until the LoRA paths are set) | MIT |
+| `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | On the site: the team's 12 example renders (demo clips). Rendered on a GPU. Live in the Mindscape app | code MIT, **weights CC BY-NC 4.0** |
+| `orchestra-gpt` | Orchestra GPT | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, a GPT-2 **trained from scratch** on 986 orchestral MIDI pieces writes the orchestra (`orchestra/`) | On the site: the team's examples toward classical (`targets: ["classical"]`) on the demo clips where it hears a melody. Rendered with `scripts/build_orchestra_demo.py` (GPU for Demucs; FluidSynth). Live in the Mindscape app (`server/backends/orchestra.py`, `site/models/orchestra/model.pt`) | our code; dataset MIT; Demucs MIT; Basic Pitch Apache-2.0 |
 
 Always talk about **four approaches**: two trained from scratch by us (VAE, orchestra GPT), one fine-tuned by the team (ACE-Step + LoRA) and one used as released (MusicGen). The earlier in-browser MIDI arranger was not one of the team's models and has been removed; do not bring it back.
 
@@ -107,7 +107,7 @@ def transform(input_path: Path, target: str, strength: float, preset: str,
 
 ### 4.3 Examples models on the site
 
-A method whose `runs` in `config.js` does not include `browser` is played from the gallery, not run:
+A method whose `runs` in `config.js` does not include `browser`, and that the Mindscape app does not have ready (§4.5), is played from the gallery, not run:
 - choosing it disables upload and the strength ring;
 - an uploaded clip is swapped for a demo clip;
 - turning the wheel plays `outputs[method][target]` of the current demo clip, and the clip's own genre plays the original;
@@ -115,7 +115,15 @@ A method whose `runs` in `config.js` does not include `browser` is played from t
 
 A method can list `targets` (the Orchestra GPT: `["classical"]`): the wheel then plays examples only toward those genres, choosing it moves the wheel to its first target and loads a demo clip it has examples for, and the other genres say so instead of playing.
 
-`scripts/check_site.py` checks that every such method has an example for every demo clip and every other genre, or, with `targets`, for every target of each clip it covers. The earlier Hugging Face route (`hf.js`) and the in-site server connection (`server.js`) were removed: the free Spaces had small GPU quotas and no LoRA.
+`scripts/check_site.py` checks that every such method has an example for every demo clip and every other genre, or, with `targets`, for every target of each clip it covers. The earlier Hugging Face route (`hf.js`) and the remote-server connection (`server.js`) were removed: the free Spaces had small GPU quotas and no LoRA.
+
+### 4.5 The Mindscape app (the visitor's own GPU)
+
+The server (§4.2) is also the **Mindscape app** (`app/`, `Mindscape - Install.bat` / `Mindscape - Start.bat`). It serves `site/` at `http://localhost:8000/` and listens on 127.0.0.1 only.
+- `js/local.js` finds it at the page's own address, or, from GitHub Pages, only after the visitor presses **Get the app → Connect to the app**. Never probe the visitor's machine without that click.
+- A model that `/health` reports ready is **live**: upload, strength (when `params` is not empty) and Transform, through `/jobs`. Its takes say "on your GPU". ACE-Step without LoRA paths says "base model, no LoRA".
+- `runs` includes `server` for every model the app can run; `params: {}` means the strength does not apply (the Orchestra GPT); `targets` limits the genres on the server too (`/jobs` answers 400).
+- The checkpoints the app needs ship with the site: `site/models/vae/best.pt` (the weights of the ONNX files) and `site/models/orchestra/model.pt`. They are the only `.pt` files allowed in git (`.gitignore`).
 
 ### 4.4 Gallery manifest (`site/demo/manifest.json`, version 2)
 
@@ -137,7 +145,7 @@ A method can list `targets` (the Orchestra GPT: `["classical"]`): the wheel then
 ## 5. Honesty rules
 
 1. **AI use is disclosed in the project documentation, not on the site** (user decision, 2026-12-10). The site does not label individual outputs; say plainly which model made a take (take names, Compare columns). Downloads are named `…_mindscape-<method>-<target>.wav`.
-2. **Privacy wording must be exact.** The VAE runs on the device and uploads never leave it. The site sends nothing anywhere: the ACE-Step, MusicGen and Orchestra GPT takes are files rendered by the team. If live remote generation is ever added back, the site must say where a clip goes before it is sent.
+2. **Privacy wording must be exact.** The VAE runs on the device and uploads never leave it. The site sends nothing to any other computer: the ACE-Step, MusicGen and Orchestra GPT takes are files rendered by the team, or renders by the Mindscape app on the visitor's own computer (127.0.0.1), and the Studio says so before Transform. If remote generation is ever added back, the site must say where a clip goes before it is sent.
 3. **Show caveats next to results:**
    - one clip per direction in the gallery;
    - the VAE was trained on MIDI-synthesised audio;

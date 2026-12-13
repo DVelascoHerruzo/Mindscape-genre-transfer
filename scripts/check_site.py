@@ -99,7 +99,8 @@ def main():
             for k in ("id", "label", "short", "kind", "tagline", "runs", "params"):
                 if k not in m:
                     problem(f"config.js method {m.get('id')}: missing {k}")
-            if ("browser" in m.get("runs", []) or "server" in m.get("runs", [])) and set(m.get("params", {})) != set(preset_ids):
+            # {} = the strength does not apply (the Orchestra GPT); otherwise one parameter per preset
+            if ("browser" in m.get("runs", []) or "server" in m.get("runs", [])) and m.get("params") and set(m["params"]) != set(preset_ids):
                 problem(f"config.js method {m['id']}: params must cover presets {preset_ids}")
         server_models = [m["id"] for m in cfg["methods"] if "server" in m["runs"]]
 
@@ -151,7 +152,8 @@ def main():
             for r in metrics.get("rows", []):
                 if r.get("model") not in known or r.get("source") not in genres or r.get("target") not in genres:
                     problem(f"metrics.json row has unknown ids: {r.get('model')} {r.get('source')}→{r.get('target')}")
-            for m in server_models:
+            # the three audio models of the gallery (scripts/build_demo.py); the Orchestra GPT has none
+            for m in [m["id"] for m in cfg["methods"] if m["id"] in server_models and not m.get("targets")]:
                 if m != "vae" and m not in metrics.get("summary", {}):
                     problem(f"metrics.json summary is missing {m}")
 
