@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orchestra"
+version = "0.1.0"
+description = "A song with a clear singer (mp3) -> a classical orchestral arrangement, by a small GPT trained on classical scores"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch", "numpy", "pretty_midi", "transformers", "huggingface_hub", "librosa", "soundfile", "demucs", "basic-pitch", "setuptools<81"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+orchestra = "orchestra.__main__:main"
+
+[tool.setuptools]
+packages = ["orchestra"]
