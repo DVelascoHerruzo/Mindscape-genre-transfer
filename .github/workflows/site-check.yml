@@ -1,0 +1,30 @@
+# Checks the static site and the server presets on every pull request. It never deploys:
+# publishing is pages.yml's job (a merged PR into prod).
+name: Site check
+
+on:
+  pull_request:
+    branches: [dev, prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Site and presets consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Manifest, metrics, config.js <-> presets.yaml, relative URLs
+        run: |
+          pip install pyyaml
+          python scripts/check_site.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: JavaScript syntax
+        run: find site/js -name '*.js' -print0 | xargs -0 -n1 node --check

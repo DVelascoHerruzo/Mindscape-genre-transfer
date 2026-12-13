@@ -1,75 +1,77 @@
 # Mindscape: genre transfer for recorded music
 
-> Upload a piece of music, pick a genre on a style wheel, and hear it re-imagined while the tune stays recognisable.
+> Move a piece of music into another genre while the tune stays recognisable, built four ways: two models we trained from scratch (a VAE and an orchestra GPT), a diffusion model we fine-tuned with LoRA, and a melody-conditioned transformer.
 
 **Advanced AI · Group Project II: *Exploring Style Transfer in Music Generation*** · IE University · 2026
 
-**Live demo:** <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/>
+**Live site:** <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/>
+
+**Start here:** [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md), the whole project on one page.
+
+**Deliverables:**
+- **Written document:** the team's document, whose sections are in [`docs/team-document/`](docs/team-document/), and the full report, [`docs/REPORT.md`](docs/REPORT.md).
+- **Code:** this repository.
+- **Presentation:** in the team's Canva, not in this repository.
+
+A map of every document is in [`docs/README.md`](docs/README.md).
 
 ---
 
 ## What this project is
 
-We are building a web application that changes the **genre** of an uploaded recording, guided by a **text prompt** or a **preset style button**. The project has three strands:
+Our answer to the brief: a system that moves the style of one genre onto a piece of music while keeping its structure and melody. We built it **four ways**:
 
-- **How music generation models work:** audio autoencoders, diffusion and flow transformers, and style embeddings.
-- **How to change a song's characteristics** without losing its melody.
-- **How to evaluate** the results beyond listening by ear.
-
-The first version targets **instrumental clips of about 30 s, transferred between Classical and Rock**. Pop and songs with vocals come later.
-
-## Status (November 2026)
-
-| Phase | Status |
-|---|---|
-| Literature review | ✅ Short review (main deliverable) + extended evidence version |
-| Planning | ✅ Plan v3: scope tiers, training plan, timeline |
-| Demo site | ✅ Phone and desktop UI. **Upload an MP3 and transform it into 8 genres in the browser** (MP3 → MIDI → genre → MP3 with pretrained Basic Pitch and Magenta models), with MP3 and MIDI downloads |
-| Data collection, modelling, evaluation | ⏳ Next phases |
-
-## Approach in brief
-
-| Part | Choice | Why |
+| Approach | What it is | On the site |
 |---|---|---|
-| **Demo pipeline (now)** | **MP3 → MIDI → genre → MP3**, all in the browser: Basic Pitch transcription → beat/key/chord/melody analysis → genre arranger with Magenta Coconet, DrumsRNN, GrooVAE and ImprovRNN → soundfont render | Runs on GitHub Pages with no server or GPU; uploads stay on the device. Details: [site/README.md](site/README.md#the-midi-pipeline-transform-your-own-mp3) |
-| Main transfer mechanism | **ACE-Step 1.5** *Cover* task (pre-trained latent diffusion transformer). Backup: **Stable Audio 3** audio-to-audio | Open models that change the genre of real audio, with a strength control |
-| **M1**, our own model | Mel-spectrogram autoencoder: shared encoder, one decoder per genre, pretrained **BigVGAN** vocoder | The "autoencoder per genre" idea, trained from scratch |
-| **M2**, fine-tuning | **LoRA** genre adapters on the diffusion model | Trains the selected model on our classical and rock data |
-| **M3**, style embeddings | Genre probe on frozen **CLAP / MERT** embeddings | Extracts style embeddings and scores every output |
-| Evaluation | Genre probe and CLAP score (target genre), chroma and beat agreement (same piece), KAD and Audiobox Aesthetics (quality), runtime, plus a listening test | Shown as trade-off curves over the strength setting |
+| **VAE** (ours) | A content/style variational autoencoder on log-mel spectrograms, trained from scratch (8.05 M parameters). Transfer moves the style code toward a target genre: `z_s' = (1 − s)·z_s + s·target` | **Runs live in your browser** (ONNX Runtime Web + Griffin-Lim) on any clip |
+| **ACE-Step 1.5 + LoRA** | An open latent diffusion transformer (MIT), fine-tuned by the team with genre LoRA adapters, using its *Cover* task | The team's 12 example renders (needs a GPU) |
+| **MusicGen-Melody** | An autoregressive transformer conditioned on a genre caption and the input's chromagram | The team's 12 example renders (needs a GPU) |
+| **Orchestra GPT** (ours) | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, and a GPT-2 trained from scratch on 986 orchestral MIDI pieces (3.47 M parameters) writes the orchestra around the melody. See [`orchestra/`](orchestra/) | The team's examples on the jazz, metal and pop demo clips → classical (needs a GPU for Demucs) |
 
-Details: [docs/PLANNING_SUMMARY.md](docs/PLANNING_SUMMARY.md) · evidence: [docs/LITERATURE_REVIEW.md](docs/LITERATURE_REVIEW.md)
+The three audio models share four genres, **classical, jazz, metal and pop** (12 transfer directions). The orchestra GPT does one direction: a song with a melody → classical orchestra.
+
+## The site
+
+- **Studio:** upload a clip (or pick a demo clip) and choose the target genre and strength on the wheel. The VAE transforms it in your browser; A/B the result against the original at the same moment. You also see what the VAE's style encoder hears and where your clip moves in its style space. Choosing **ACE-Step + LoRA**, **MusicGen** or the **Orchestra GPT** turns the wheel into a player for the team's examples: each genre plays that model's take on the demo clip, next to a real clip of the genre (the Orchestra GPT only goes to Classical).
+- **Compare:** 4 sources × 3 targets × 4 models next to a real clip of the target genre, with synced playback (the Orchestra GPT only has the → Classical cells).
+- **Models:** architecture, data and training of all four approaches.
+- **Results:** the VAE's evaluation on held-out pieces and the orchestra GPT's test against real composers and a simple rule.
+- **About:** how the project maps onto the brief, the literature in short, ethics, licences and credits.
+
+**Nothing is uploaded:** the VAE runs on your device, and the ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files.
 
 ## Repository layout
 
 ```
 .
-├── README.md                          ← you are here
-├── docs/
-│   ├── Advanced AI Project.md         ← the team's original project plan
-│   ├── LITERATURE_REVIEW.md           ← main literature review (≈5.3k words, 84 refs)
-│   ├── LITERATURE_REVIEW_Extended.md  ← extended evidence version (157 refs)
-│   ├── LIT_REVIEW_SUMMARY.md          ← one-page team quick reference
-│   ├── PLANNING_SUMMARY.md            ← plan v3: scope, training plan, timeline, risks
-│   └── AGENTS.md                      ← instructions for AI coding assistants
-├── site/                              ← static demo website (GitHub Pages)
-│   ├── index.html, css/, js/
-│   ├── demo/manifest.json             ← list of demo tracks and model outputs
-│   └── README.md                      ← how to run it and how to add outputs
-└── .github/workflows/pages.yml        ← deploys site/ to GitHub Pages when a PR into prod is merged
+├── README.md                       ← you are here
+├── docs/                           ← map: docs/README.md
+│   ├── PROJECT_OVERVIEW.md         ← the whole project on one page: start here
+│   ├── REPORT.md                   ← the full report: data, architectures, experiments, embeddings, transfer, evaluation, ethics
+│   ├── team-document/              ← sections for the team's written document, in its order (01 introduction … 10 code)
+│   ├── literature/                 ← literature review (84 refs) · extended (157 refs) · summary
+│   ├── planning/                   ← the team's plan and plan v3 (history)
+│   └── engineering/                ← CONSTITUTION.md (ids, presets, schemas, rules) · AGENTS.md (AI assistants)
+├── model/                          ← the VAE: data, training, evaluation, transfer (see model/README.md)
+│   └── vae/export_web.py           ← exports the trained VAE to ONNX + vae_meta.json for the site
+├── orchestra/                      ← the orchestra GPT: data, training, evaluation, song → orchestra (see orchestra/README.md)
+├── server/                         ← the team's GPU experiment server (FastAPI + Colab); the site does not use it
+├── scripts/
+│   ├── build_demo.py               ← builds the gallery (MP3s), metrics.json and manifest.json
+│   ├── build_orchestra_demo.py     ← renders the Orchestra GPT's examples and adds them to the manifest
+│   ├── check_site.py               ← consistency checks run on every PR
+│   └── parity/                     ← JS vs PyTorch parity test for the in-browser VAE
+├── site/                           ← the static site (GitHub Pages), see site/README.md
+│   ├── index.html, css/, js/       ← js/config.js is the single source of genres, presets and methods
+│   ├── js/vae/                     ← the VAE in a Web Worker (mel, ONNX, Griffin-Lim)
+│   ├── models/vae/                 ← encoder.onnx, decoder.onnx, vae_meta.json
+│   └── demo/                       ← manifest.json, audio/ (MP3 gallery), metrics.json (kept, not shown)
+└── .github/workflows/
+    ├── pages.yml                   ← deploys site/ when a PR into prod is merged
+    └── site-check.yml              ← checks the site on every PR (never deploys)
 ```
 
-## Documents
-
-| Document | For | Contents |
-|---|---|---|
-| [Literature review](docs/LITERATURE_REVIEW.md) | Graders, team | Architectures, five families of transfer technique with an evidence table, style embeddings, fine-tuning, content preservation, evaluation, data and ethics |
-| [Literature review (extended)](docs/LITERATURE_REVIEW_Extended.md) | Evidence | The full 157-reference survey behind the main review |
-| [Literature review summary](docs/LIT_REVIEW_SUMMARY.md) | Team | Quick reference: key facts, tables, checklists |
-| [Plan v3](docs/PLANNING_SUMMARY.md) | Team | Honest scope assessment, MVP/should/stretch tiers, training plan for M1–M3, timeline, roles, risks |
-| [Demo site guide](site/README.md) | Developers | Running locally, layouts, adding model outputs, deep links |
-
-## Run the demo locally
+## Run it locally
 
 ```bash
 cd site
@@ -77,31 +79,45 @@ python -m http.server 8000
 # open http://localhost:8000
 ```
 
-You can also just open `site/index.html`. It falls back to the built-in preview track. The site works on phones (tabs and a slide-up sheet) and on desktops (a three-column layout at ≥ 1100 px).
+It must be served over http: the VAE runs in a Web Worker, which browsers do not start from `file://`.
 
-**Upload an MP3** (with the site served over http, as above), then pick a strength and one of eight genres: Classical, Jazz, Ambient, Lo-fi, Pop, Electronic, Metal or Rock. The browser transcribes the clip to MIDI, re-arranges it and renders it back to audio. Download the result as MP3 or MIDI. Opening `index.html` directly from disk can't start the transcription worker, so uploads then only play as the original.
+The orchestra GPT runs from its own folder: see [orchestra/README.md](orchestra/README.md) (conda environment, `orchestra compose song.mp3`).
 
-The built-in track, Grieg's *In the Hall of the Mountain King* (1875, public domain), is **synthesised in the browser** in plain, classical and rock arrangements to show the interaction. It is not a model output. To add pre-rendered outputs, see [site/README.md](site/README.md#adding-real-model-outputs).
+## Rebuilding the model artefacts
 
-The public demo is redeployed automatically each time a pull request into `prod` is merged. Direct pushes to `prod` don't deploy. See [site/README.md](site/README.md#publish-on-github-pages).
+```bash
+# 1. the VAE for the browser (needs model/runs/demo/best.pt, which is not in git)
+cd model && python -m vae.export_web --checkpoint runs/demo/best.pt --out ../site/models/vae
+
+# 2. the gallery and metrics (needs the team's output folders and ffmpeg; downloads the CLAP judge)
+python scripts/build_demo.py --ace-step <ace-step output folder> --musicgen <musicgen output folder>
+
+# 3. checks
+python scripts/check_site.py
+python scripts/parity/vae_parity.py --clip site/demo/audio/jazz/source.mp3   # JS vs PyTorch (Node + onnxruntime-web, ORT_WEB=<path>)
+```
+
+## Deploying
+
+The site deploys to GitHub Pages **only when a pull request into `prod` is merged** (`pages.yml`). Direct pushes to `prod` don't deploy. Work happens on feature branches → PR into `dev` → PR from `dev` into `prod`. Every PR runs `site-check.yml`.
 
 ## Data, audio and licensing
 
-- **No copyrighted audio lives in this repository.** Training and evaluation audio is stored locally, outside git. Planned sources are MusicNet (CC BY 4.0) and Creative Commons tracks from the Free Music Archive and MTG-Jamendo.
-- **Published demo outputs** (`site/demo/audio/`) may only use our own or Creative Commons source audio, credited in the manifest. Every styled clip is AI-generated and labelled as such in the UI.
-- **Models and their licences:** ACE-Step 1.5 is MIT; Stable Audio 3 uses the Stability AI Community Licence; BigVGAN is MIT. See the literature review, Appendix A.
-- **Demo pipeline** (loaded from CDNs at run time, not stored in the repo):
-  - Basic Pitch (Spotify, Apache-2.0);
-  - Magenta.js and its checkpoints (Google, Apache-2.0);
-  - FluidR3_GM soundfont by Frank Wen (CC BY 3.0, via gleitz/midi-js-soundfonts);
-  - lamejs (LGPL-3.0), @tonejs/midi (MIT), TensorFlow.js (Apache-2.0).
-- **Fonts:** Inter and Poppins (SIL Open Font License), via Google Fonts.
+- **Gallery audio.** `site/demo/audio/` publishes 29-second excerpts from the **GTZAN** genre collection (Tzanetakis & Cook, 2002) and model outputs made from them, for **non-commercial teaching and research**. Rights stay with the rights holders, and we take clips down on request. The styled clips are generated by the VAE, ACE-Step + LoRA, MusicGen and the Orchestra GPT.
+- **Training data** stays outside git: MusicNet, Kaggle music_midi_dataset, metal-midi and Lakh MIDI for the VAE (the pop, metal and jazz MIDI are arrangements of copyrighted songs, used for training only); GTZAN for the diffusion track; drengskapur/midi-classical-music (MIT) for the orchestra GPT. Model checkpoints (`*.pt`) are not committed. The orchestra GPT's test songs and outputs are copyrighted and never published.
+- **Model licences:**
+  - ACE-Step 1.5: MIT;
+  - MusicGen: code MIT, weights CC BY-NC 4.0 (non-commercial);
+  - BigVGAN: MIT;
+  - ONNX Runtime Web: MIT;
+  - orchestra GPT tools: Hugging Face Transformers (Apache-2.0), Demucs (MIT), Basic Pitch (Apache-2.0), librosa (ISC), FluidSynth (LGPL-2.1).
+- **Fonts:** Geist and Geist Mono (SIL Open Font License), via Google Fonts.
 - **Code licence:** not chosen yet (all rights reserved until the team decides).
 
 ## Team
 
-*[Group member names and roles]* · Advanced AI, IE University, 2026.
+David (website) · William (orchestra GPT) · *(other members and roles: to complete)* · Advanced AI, IE University, 2026.
 
 ## Acknowledgements
 
-This project builds on open research and tools including ACE-Step, Stable Audio, BigVGAN, LAION-CLAP, MERT, MusicNet, the Free Music Archive and MTG-Jamendo. Full references are in the [literature review](docs/LITERATURE_REVIEW.md#references).
+This project builds on open research and tools including ACE-Step, MusicGen/AudioCraft, BigVGAN, ONNX Runtime, Demucs, Basic Pitch, Hugging Face Transformers, MusicNet, the Lakh MIDI dataset and GTZAN. Full references are in the [literature review](docs/literature/LITERATURE_REVIEW.md#references).

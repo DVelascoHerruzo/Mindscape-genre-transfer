@@ -1,7 +1,7 @@
-/* Style wheel (SVG). Outer ring = genres; the selected genre rotates to the
-   bottom under the accent arc. Inner ring = strength presets; a cyan arc
-   glides to the selected one. The centre knob switches original / styled.
-   Usage: GTWheel(svgElement, { genres, presets, onGenre, onPreset, onCenter }). */
+/* Style wheel (SVG). Outer ring = target genre; the selected genre rotates to the
+   bottom under the accent arc. Inner ring = strength preset; an arc glides to the
+   selected one. The centre knob switches original / styled and shows run progress.
+   Usage: MSWheel(svgElement, { genres, presets, onGenre, onPreset, onCenter }). */
 (function () {
   'use strict';
 
@@ -41,25 +41,13 @@
   /* The angle equivalent to `to` that is closest to `from` (shortest rotation). */
   const nearestAngle = (from, to) => from + ((((to - from) % 360) + 540) % 360) - 180;
 
-  window.GTWheel = function (svg, opts) {
+  window.MSWheel = function (svg, opts) {
     const genres = opts.genres;
     const presets = opts.presets;
     const slice = 360 / genres.length;
     let offset = 90, offsetTarget = 90;
     let presetAngle = 270, presetTarget = 270;
     let raf = 0;
-
-    const defs = node('defs', null, svg);
-    defs.innerHTML =
-      '<radialGradient id="wheelKnob" cx="38%" cy="30%" r="75%">' +
-      '<stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/>' +
-      '<stop offset="0.35" stop-color="#8a8a8a" stop-opacity="0.18"/>' +
-      '<stop offset="1" stop-color="#050505" stop-opacity="0.92"/>' +
-      '</radialGradient>' +
-      '<filter id="wheelGlow" x="-50%" y="-50%" width="200%" height="200%">' +
-      '<feGaussianBlur stdDeviation="3.2" result="b"/>' +
-      '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>' +
-      '</filter>';
 
     const glow = node('circle', { class: 'glow-ring', r: 195 }, svg);
     const outerRing = node('g', { class: 'ring ring-outer', role: 'radiogroup', 'aria-label': 'Genre' }, svg);
@@ -108,18 +96,19 @@
       opts.onGenre(genres[j].id);
     }
 
-    // Inner ring: strength presets (static positions)
+    // Inner ring: strength presets (static positions). Off for models that only have examples.
+    let presetsOn = true;
     const innerSegs = presets.map((p) => {
       const c = PRESET_ANGLES[p.id];
       const seg = node('g', { class: 'seg', role: 'radio', 'aria-checked': 'false', 'aria-label': `${p.label} strength`, tabindex: '0' }, innerRing);
       node('path', { class: 'seg-path', d: sectorPath(R.innerIn, R.innerOut, c - 60, c + 60) }, seg);
       const lbl = node('text', { class: 'lbl lbl-inner', transform: labelTransform((R.innerIn + R.innerOut) / 2 + 2, c) }, innerLabels);
       lbl.textContent = p.label;
-      seg.addEventListener('click', () => opts.onPreset(p.id));
+      seg.addEventListener('click', () => { if (presetsOn) opts.onPreset(p.id); });
       seg.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          opts.onPreset(p.id);
+          if (presetsOn) opts.onPreset(p.id);
         }
       });
       return { p, seg, lbl };
@@ -127,8 +116,11 @@
 
     // Centre knob
     const knob = node('g', { class: 'knob', role: 'button', tabindex: '0', 'aria-label': 'Switch between original and styled' }, svg);
-    node('circle', { class: 'knob-body', r: R.knob, fill: 'url(#wheelKnob)' }, knob);
-    node('circle', { class: 'knob-inner', r: R.knob - 7 }, knob);
+    node('circle', { class: 'knob-body', r: R.knob }, knob);
+    node('circle', { class: 'knob-track', r: R.knob - 5 }, knob);
+    const ring = node('circle', { class: 'knob-progress', r: R.knob - 5, transform: 'rotate(-90)' }, knob);
+    const RING = 2 * Math.PI * (R.knob - 5);
+    ring.style.strokeDasharray = `0 ${RING}`;
     const knobTop = node('text', { class: 'knob-top', y: -9 }, knob);
     const knobBottom = node('text', { class: 'knob-bottom', y: 10 }, knob);
     knob.addEventListener('click', () => opts.onCenter());
@@ -193,9 +185,22 @@
         markSelected(innerSegs, s);
         startAnimation();
       },
+      /* Off: the strength ring is dimmed and ignores clicks (models that only have the team's examples). */
+      setPresetsEnabled(on) {
+        presetsOn = !!on;
+        [innerRing, innerLabels, presetArc].forEach((g) => g.classList.toggle('is-off', !presetsOn));
+        innerSegs.forEach((x) => { x.seg.setAttribute('aria-disabled', String(!presetsOn)); x.seg.tabIndex = presetsOn ? 0 : -1; });
+      },
       setCenter(top, bottom) {
         knobTop.textContent = top;
         knobBottom.textContent = bottom;
+      },
+      /* fraction 0..1 draws the run's progress around the knob; null hides it. */
+      setProgress(fraction) {
+        const on = fraction != null;
+        knob.classList.toggle('is-busy', on);
+        const f = on ? Math.max(0.02, Math.min(1, fraction)) : 0;
+        ring.style.strokeDasharray = `${(f * RING).toFixed(1)} ${RING.toFixed(1)}`;
       },
       setLevel(v) {
         glow.style.opacity = (0.12 + v * 0.6).toFixed(3);
