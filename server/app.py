@@ -1,4 +1,4 @@
-"""Mindscape model server: runs the GPU models for the static website (docs/CONSTITUTION.md §4.2).
+"""Mindscape model server: runs the GPU models for the static website (docs/engineering/CONSTITUTION.md §4.2).
 
     uvicorn server.app:app --host 0.0.0.0 --port 8000          # from the repository root
 

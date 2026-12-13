@@ -4,7 +4,7 @@
 
 Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code: this repository · Presentation: the team's Canva deck
 
-> **Before submitting, the team fills in** (search for "To complete"): the authors and contributions (§13), the ACE-Step LoRA training data and settings (§3.2, §5.5), and the ACE-Step and MusicGen results from their notebooks. They are not stored with the files this report was written from, and the report does not guess them. Paste-ready sections for the team document (orchestra GPT, web architecture, deployment strategy, ethics, lessons learned, conclusion) are in [`written/`](written/).
+> **Before submitting, the team fills in** (search for "To complete"): the authors and contributions (§13), the ACE-Step LoRA training data and settings (§3.2, §5.5), and the ACE-Step and MusicGen results from their notebooks. They are not stored with the files this report was written from, and the report does not guess them. The whole project on one page: [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md). Paste-ready sections for the team's written document, in its order, are in [`team-document/`](team-document/). A map of all documents: [`README.md`](README.md).
 
 ---
 
@@ -17,7 +17,7 @@ We built a system that moves a piece of music into another genre while keeping i
 3. **MusicGen-Melody**, an autoregressive transformer that re-plays the input's chromagram in the genre a text prompt asks for.
 4. **Orchestra GPT**, which turns a pop song into a classical orchestra arrangement: pretrained tools read the singer, chords and band, and a GPT-2 we trained from scratch on 986 orchestral MIDI pieces (3.47 M parameters) writes the orchestra around the melody (§4.5).
 
-The first three work on sound and share four genres (classical, jazz, metal, pop). The orchestra GPT works on notes and does one direction, pop → orchestra. Together they cover the families of generative model in the course: a variational autoencoder (sessions 10–11), a latent diffusion model (session 23) and autoregressive transformers (sessions 17 and 21), one used as released and one trained by us. The report follows the brief's roadmap for each of them in turn (§1.3).
+The first three work on sound and share four genres (classical, jazz, metal, pop). The orchestra GPT works on notes and does one direction, a song with a melody → orchestra. Together they cover the families of generative model in the course: a variational autoencoder (sessions 10–11), a latent diffusion model (session 23) and autoregressive transformers (sessions 17 and 21), one used as released and one trained by us. The report follows the brief's roadmap for each of them in turn (§1.3).
 
 Transfer has two goals that pull against each other, so we measure both against a floor and a ceiling:
 
@@ -25,7 +25,7 @@ Transfer has two goals that pull against each other, so we measure both against 
 - **Orchestra GPT, unseen classical music:** it keeps 95% of the tune and matches the real composers on chord fit (0.747 vs 0.749), silence and instrument balance, where a simple rule is too tidy.
 - **ACE-Step + LoRA and MusicGen:** evaluated in the team's notebooks (to complete). Their example renders are on the site.
 
-The static website runs the VAE in the visitor's browser and plays the team's ACE-Step and MusicGen examples; nothing is uploaded.
+The static website runs the VAE in the visitor's browser and plays the team's ACE-Step, MusicGen and Orchestra GPT examples; nothing is uploaded.
 
 ---
 
@@ -80,7 +80,7 @@ The brief's roadmap applies to each of the three audio models, so every section 
 The fourth approach, the orchestra GPT, follows the same roadmap in §4.5 (data, model choice, training, evaluation); its code is `orchestra/`.
 
 Shared by all:
-- the literature review: §2, with the full review in [`LITERATURE_REVIEW.md`](LITERATURE_REVIEW.md) (84 references);
+- the literature review: §2, with the full review in [`LITERATURE_REVIEW.md`](literature/LITERATURE_REVIEW.md) (84 references);
 - the judges and metrics: §5.3, §6.4 and §8.1;
 - the system: §9;
 - ethical considerations: §10;
@@ -112,7 +112,7 @@ We explain each model through the course notebook it extends:
 
 ## 2. Literature review
 
-The full review is [`LITERATURE_REVIEW.md`](LITERATURE_REVIEW.md) (84 references; an extended version has 157). It covers the architectures behind current systems, five families of transfer technique, style embeddings, fine-tuning, content preservation and evaluation. Five findings shaped our design:
+The full review is [`LITERATURE_REVIEW.md`](literature/LITERATURE_REVIEW.md) (84 references; an extended version has 157). It covers the architectures behind current systems, five families of transfer technique, style embeddings, fine-tuning, content preservation and evaluation. Five findings shaped our design:
 
 1. **Genre is timbre plus composition plus performance, and most audio methods mainly change timbre.** Per-domain autoencoders (e.g. the universal music translation network; Mor et al., 2019) re-render the same notes with another sound. This made a mel-spectrogram autoencoder the natural model to build ourselves.
 2. **Strength is the central variable.** Partial-noising methods (SDEdit; Meng et al., 2022) start the generator from a noised copy of the input: the more noise, the more change and the less preservation. Open 2026 models expose this as "cover" or "audio-to-audio" modes.
@@ -315,7 +315,7 @@ Code MIT; weights CC BY-NC 4.0 (non-commercial).
 
 ### 4.5 Orchestra GPT (designed and trained by us)
 
-*William. Full write-up: [`written/GPT_ORCHESTRA.md`](written/GPT_ORCHESTRA.md); code and notebook: `orchestra/`.*
+*William. Full write-up: [`team-document/04_ORCHESTRA_GPT.md`](team-document/04_ORCHESTRA_GPT.md); code and notebook: `orchestra/`.*
 
 **Idea.** There is no dataset of "pop song → orchestra version", but every orchestral score contains its own tune and chords. We take them out of real scores and train a GPT to write the orchestra back (self-supervised).
 
@@ -340,6 +340,8 @@ Test loss 0.981. Except for the tune, closer to the real composer is better: the
 **From a song.** Demucs separates the singer; Basic Pitch transcribes notes (the loudest voice, without overtones); librosa finds beats and one chord per bar. A flute plays the melody, strings hold the chords, a harp plays the band's notes, and the GPT writes the rest, 16 candidates per 2 bars, keeping the one most like the band. FluidSynth renders it. Listening drove five fixes (one lead instrument, held notes, the loudest voice, 16 candidates, a flute instead of an oboe).
 
 **Limits.** It needs one clear singer and misses 15–20% of the sung notes; it knows only major and minor chords on a 4/4 grid; it remembers about 2 bars. The test songs are copyrighted, so their outputs are not published.
+
+**On the website.** The site plays its examples on the jazz, metal and pop demo clips → classical. For the site the model was rebuilt from `orchestra/` (`orchestra data`, `orchestra train`: 3 min 20 s on an RTX 3080, the same size chosen) and the unchanged pipeline was run with `scripts/build_orchestra_demo.py`. The rebuild scores close to the original on the same test: tune kept 0.97 (0.95), chord fit 0.75 (0.75), silence 0.13 (0.13), notes per beat 8.26 (7.80), test loss 1.031 (0.981). The jazz clip has no singer, so the pipeline follows its lead instrument (21 melody notes, against 66 for pop). Each example's chroma is closer to its own source (0.78–0.81) than to the other clips (0.58–0.65), so it follows the clip's harmony.
 
 ---
 
@@ -586,7 +588,7 @@ Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.js
 
 ### 9.1 Architecture
 
-Full write-up: [`written/WEB_ARCHITECTURE.md`](written/WEB_ARCHITECTURE.md); deployment: [`written/DEPLOYMENT_STRATEGY.md`](written/DEPLOYMENT_STRATEGY.md).
+Full write-up: [`team-document/05_WEB_ARCHITECTURE.md`](team-document/05_WEB_ARCHITECTURE.md); deployment: [`team-document/06_DEPLOYMENT_STRATEGY.md`](team-document/06_DEPLOYMENT_STRATEGY.md).
 
 ```
 GitHub Pages (static site/)                                   Team tools (not used by the site)
@@ -596,13 +598,14 @@ GitHub Pages (static site/)                                   Team tools (not us
 │  │   Griffin-Lim in a Web Worker → any clip             │      │ team notebooks: ACE-Step + LoRA,     │
 │  ├─ ACE-Step + LoRA, MusicGen: the team's renders       │      │   MusicGen renders                   │
 │  │   (4 demo clips × 3 targets), played from the wheel  │      │ orchestra/: Python package + notebook│
-│  └─ Compare: 4 sources × 3 targets × 3 models + refs    │      └──────────────────────────────────────┘
+│  ├─ Orchestra GPT: 3 demo clips → classical             │      │ scripts/build_orchestra_demo.py      │
+│  └─ Compare: 4 sources × 3 targets × 4 models + refs    │      └──────────────────────────────────────┘
 └──────────────────────────────────────────────────────┘
 ```
 
 - **The VAE runs in the browser.** `vae/export_web.py` exports the encoder and decoder to ONNX (opset 17) with the normalisation, filterbank, centroids and PCA. The mel transform, windowing, NNLS mel inversion and Griffin-Lim are ported to JavaScript (`site/js/vae/dsp.js`) and checked against PyTorch: mel error 7e-4 and transfer error 4e-5 on a 29 s clip; ONNX vs PyTorch < 1e-4.
 - **The large models are shown through the team's renders.** They need a GPU, the free Hugging Face Spaces have small quotas and no LoRA, and a GPU server costs money to keep online. Choosing ACE-Step or MusicGen in the Studio turns the wheel into a player for their examples, next to a real clip of each genre.
-- **One source of truth.** Genres, presets, methods and captions live in `site/js/config.js`, which the server also reads. `docs/CONSTITUTION.md` holds the contracts and the honesty rules for the site.
+- **One source of truth.** Genres, presets, methods and captions live in `site/js/config.js`, which the server also reads. `docs/engineering/CONSTITUTION.md` holds the contracts and the honesty rules for the site.
 
 ### 9.2 Repository map
 
@@ -614,13 +617,13 @@ GitHub Pages (static site/)                                   Team tools (not us
 | `server/` | The team's GPU experiment server: FastAPI, backends (`vae`, `musicgen`, `acestep`, `mock`), presets, Colab notebook, `start_local.ps1` |
 | `scripts/` | `build_demo.py` (gallery and metrics), `check_site.py` (consistency checks), `parity/` (JS vs PyTorch) |
 | `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, wheel, player) |
-| `docs/` | This report, `written/` (sections for the team document), the literature reviews, the plan, the constitution |
+| `docs/` | This report, the project overview, `team-document/` (sections for the team's written document), `literature/`, `planning/` (history) and `engineering/` (the constitution and the AI-assistant guide); map in `docs/README.md` |
 
 ### 9.3 Quality and reproducibility
 
 - **Tests:** 91 unit tests in `model/` (6 skipped without optional tools), JavaScript-vs-PyTorch parity checks, and `scripts/check_site.py`.
 - **Continuous integration:** `site-check.yml` runs on every pull request (syntax, JSON, manifest paths, config sync). The site deploys only when a pull request into `prod` is merged.
-- **Browser tests:** a headless-Chrome script checked the Studio (demo clip, upload, VAE, the ACE-Step and MusicGen examples, the reference clip), every page and the phone layout, with 0 console errors.
+- **Browser tests:** a headless-Chrome script checked the Studio (demo clip, upload, VAE, the ACE-Step, MusicGen and Orchestra GPT examples, the reference clip), every page and the phone layout, with 0 console errors.
 - **Determinism:** data preparation is seeded; runs are named and their decision rules written before scoring.
 
 ---
@@ -632,7 +635,7 @@ GitHub Pages (static site/)                                   Team tools (not us
 | **Copyright in training data** | The pop, metal and jazz MIDI files are arrangements of copyrighted songs; GTZAN contains commercial recordings | MIDI used for training only, never published, not even as renders. 8 GTZAN excerpts published for non-commercial teaching and research, with credit and takedown on request. A licence log (§3.5) | A model trained on copyrighted material is itself a legal grey zone; the project stays non-commercial |
 | **Imitation and consent** | Style transfer can imitate a specific artist | Targets are broad genres, not artists; no voice models; captions are genre descriptions; the orchestra GPT learnt from public-domain composers | A deployed product with free-text prompts would need a filter and an opt-out list |
 | **Misattribution and misinformation** | A "cover" can be passed off as an original performance | Downloads are named with the method and genre (`…_mindscape-<method>-<genre>.wav`); the site and repository document how every output was made | No audio watermark yet (e.g. AudioSeal); listed as future work |
-| **Privacy** | Users upload their own audio | The VAE runs on the device and nothing is uploaded; the site's ACE-Step and MusicGen takes are pre-rendered files. The team's experiment server deletes temporary files after each job and listens on localhost unless deliberately exposed | A live server deployment would need a clear notice and deletion after each job |
+| **Privacy** | Users upload their own audio | The VAE runs on the device and nothing is uploaded; the site's ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files. The team's experiment server deletes temporary files after each job and listens on localhost unless deliberately exposed | A live server deployment would need a clear notice and deletion after each job |
 | **Bias and representation** | Four Western genres; synthetic training audio; Western classical scores for the orchestra GPT; a Western-centric CLAP judge | Stated wherever results appear; judges validated on real clips (CLAP 7/8; VAE classifier 2/8, shown as such) | Results say little about other musical traditions. Genre labels are stereotypes ("metal = distortion") that the models reinforce |
 | **Licences of the models** | MusicGen weights are CC BY-NC 4.0; BigVGAN was trained partly on MusicNet recordings | Licences shown on the site; MusicGen kept to non-commercial use; BigVGAN's training data disclosed | Any commercial use would need different weights |
 | **Honest evaluation** | Many runs and small validation sets invite over-claiming | Rules fixed before scoring; test split scored once; post hoc findings labelled; failures reported (toward classical, out of metal) | No blind listening test yet |
@@ -663,7 +666,7 @@ GitHub Pages (static site/)                                   Team tools (not us
 
 ## 12. Conclusion
 
-We built genre transfer four ways and measured the two we trained from scratch against a floor and a ceiling (full text: [`written/CONCLUSION.md`](written/CONCLUSION.md)):
+We built genre transfer four ways and measured the two we trained from scratch against a floor and a ceiling (full text: [`team-document/09_CONCLUSION.md`](team-document/09_CONCLUSION.md)):
 - a **variational autoencoder** we designed and trained, which separates content from style in sound and runs in a browser (test 0.371 vs 0.143 unchanged and 0.471 references);
 - an **orchestra GPT** we designed and trained, which writes an orchestra around a tune with no paired data, by self-supervision on classical scores (95% of the tune kept; chord fit 0.747 vs 0.749 for real composers);
 - a **latent diffusion model** the team fine-tuned with LoRA, and an **autoregressive transformer** conditioned on the melody: the most realistic sound, at the cost of a GPU.
@@ -688,7 +691,7 @@ We built genre transfer four ways and measured the two we trained from scratch a
 
 ## 14. References
 
-Full list: [`LITERATURE_REVIEW.md` → References](LITERATURE_REVIEW.md#references).
+Full list: [`LITERATURE_REVIEW.md` → References](literature/LITERATURE_REVIEW.md#references).
 
 - Bittner, R. M., et al. (2022). A lightweight instrument-agnostic model for polyphonic note transcription and multipitch estimation (Basic Pitch). *ICASSP 2022*. arXiv:2203.09893.
 - Caillon, A., & Esling, P. (2021). RAVE: A variational autoencoder for fast and high-quality neural audio synthesis. arXiv:2111.05011.

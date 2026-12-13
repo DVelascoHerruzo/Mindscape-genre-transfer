@@ -13,6 +13,11 @@
   },
   "musicgen": {
    "note": "Rendered by the team (MusicGen, 32 kHz); settings not stored with the files."
+  },
+  "orchestra-gpt": {
+   "note": "Rendered with the team's orchestra/ pipeline (Demucs + Basic Pitch + librosa, the GPT, FluidSynth with GeneralUser GS); 16 versions per 2 bars, the one closest to the band kept; seed 0.",
+   "target": "classical",
+   "device": "cuda"
   }
  },
  "references": {
@@ -67,6 +72,9 @@
      "classical": "demo/audio/jazz/musicgen_classical.mp3",
      "metal": "demo/audio/jazz/musicgen_metal.mp3",
      "pop": "demo/audio/jazz/musicgen_pop.mp3"
+    },
+    "orchestra-gpt": {
+     "classical": "demo/audio/jazz/orchestra-gpt_classical.mp3"
     }
    }
   },
@@ -91,6 +99,9 @@
      "classical": "demo/audio/metal/musicgen_classical.mp3",
      "jazz": "demo/audio/metal/musicgen_jazz.mp3",
      "pop": "demo/audio/metal/musicgen_pop.mp3"
+    },
+    "orchestra-gpt": {
+     "classical": "demo/audio/metal/orchestra-gpt_classical.mp3"
     }
    }
   },
@@ -115,6 +126,9 @@
      "classical": "demo/audio/pop/musicgen_classical.mp3",
      "jazz": "demo/audio/pop/musicgen_jazz.mp3",
      "metal": "demo/audio/pop/musicgen_metal.mp3"
+    },
+    "orchestra-gpt": {
+     "classical": "demo/audio/pop/orchestra-gpt_classical.mp3"
     }
    }
   }

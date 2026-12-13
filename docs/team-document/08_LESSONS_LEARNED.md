@@ -22,6 +22,6 @@
 
 11. **Every number needs a source.** The presentation, the report and the site quote only results that are stored in the repository or the team's notebooks. Numbers that cannot be traced are left out.
 12. **Store the settings with the outputs.** The ACE-Step and MusicGen examples were saved without their settings, so they are hard to reproduce. Every render should save its settings next to the audio.
-13. **Agree on shared names early.** One file (`site/js/config.js`) and one document (`docs/CONSTITUTION.md`) for genres, presets and model ids kept the site, the server and the reports consistent.
+13. **Agree on shared names early.** One file (`site/js/config.js`) and one document (`docs/engineering/CONSTITUTION.md`) for genres, presets and model ids kept the site, the server and the reports consistent.
 14. **Plan for copyright from the start.** Pop songs and commercial MIDI are the most natural test material, and they are exactly what cannot be published. We kept them out of the repository and the site, and chose GTZAN excerpts and public-domain classical music for what we show.
 15. **Integrate early.** The orchestra GPT lived on its own branch until the end, and it nearly missed the report, the site and the presentation. Merging each approach into the shared branch as soon as it works keeps everyone's part visible.

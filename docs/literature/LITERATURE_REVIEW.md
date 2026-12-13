@@ -4,7 +4,7 @@
 IE University · Version 3 (primary literature-review deliverable) · 9 November 2026
 Authors: *[group members]*
 
-> Companion documents: the extended evidence version with ≈150 sources is [LITERATURE_REVIEW_Extended.md](LITERATURE_REVIEW_Extended.md) (v2), and a one-page quick reference is [LIT_REVIEW_SUMMARY.md](LIT_REVIEW_SUMMARY.md). The project is defined in [`Advanced AI Project.md`](Advanced%20AI%20Project.md).
+> Companion documents: the extended evidence version with ≈150 sources is [LITERATURE_REVIEW_Extended.md](LITERATURE_REVIEW_Extended.md) (v2), and a one-page quick reference is [LIT_REVIEW_SUMMARY.md](LIT_REVIEW_SUMMARY.md). The project is defined in [`Advanced AI Project.md`](../planning/Advanced%20AI%20Project.md).
 
 ---
 

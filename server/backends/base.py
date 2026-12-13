@@ -1,4 +1,4 @@
-"""What every backend shares: the adapter contract (docs/CONSTITUTION.md §4.1) and audio helpers."""
+"""What every backend shares: the adapter contract (docs/engineering/CONSTITUTION.md §4.1) and audio helpers."""
 
 import os
 import shutil

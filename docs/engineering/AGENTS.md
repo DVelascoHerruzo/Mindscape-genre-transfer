@@ -1,6 +1,6 @@
 # AGENTS.md: Genre-Transfer Web App (guide for AI agents)
 
-> Scope: this whole repository, i.e. the `Advanced AI Project/` folder (the git root). This file lives in `docs/`. Read fully before acting. Last updated 2026-12-12 (report and presentation: see §1 and §9).
+> Scope: this whole repository, i.e. the `Advanced AI Project/` folder (the git root). This file lives in `docs/engineering/`. Read fully before acting. Last updated 2026-12-13 (docs reorganised: see §1 and §9).
 > **Layout changed on 2026-11-09:** the project moved out of `Advanced AI/Project/` into its own folder, and the review files were renamed (see §1). Older notes and memories may still use the old paths. The status log (§9) keeps the old names as history.
 > The `AGENTS.md` in the sibling `Advanced AI/` folder belongs to Assignment I (YOLO object detection) and does not apply here.
 
@@ -8,20 +8,11 @@
 
 ## 0. TL;DR
 
-- **Project:** a web app where a user uploads a song (MP3/WAV) and changes its **genre** via a **text prompt** or **predefined style buttons**. Models: **guided diffusion** (Track A) and **autoencoder-style per genre / class models** (Track B). Start with **2–3 genres**.
-- **Source of truth for the plan:** `docs/Advanced AI Project.md`, the team's own document. **Do not edit it unless the user asks.** Proposed changes live in `docs/PLANNING_SUMMARY.md` §4 and §13.
-- **Current phase (2026-11-09):** Literature Review. The primary deliverable is `docs/LITERATURE_REVIEW.md` (v3.1, the short review, cited as "SR §x"). `docs/LITERATURE_REVIEW_Extended.md` (v2) is the extended evidence version (cited as "LR §x").
-- **Agreed scope (v3, 2026-11-09)**, detailed in `docs/PLANNING_SUMMARY.md` §3–4:
-  - instrumental ~30 s clips, **Classical ↔ Rock** first (Pop later);
-  - primary model **ACE-Step 1.5 Cover**, backup Stable Audio 3;
-  - **three trained models, all must-haves** (training plan in `docs/PLANNING_SUMMARY.md` §6b): **M1** mel-spectrogram AE + pretrained vocoder (designed and trained from scratch), **M2** LoRA per genre on the diffusion model, **M3** genre/style-embedding probe (frozen CLAP/MERT/MuQ + small classifier);
-  - demo: **static site in `site/`** (local, GitHub-Pages-ready); a local live mode via a model server is a should-have;
-  - cut: RAVE, deployment/auth. *(The symbolic route was cut on 2026-11-09, but on 2026-11-10 the user adopted an **MP3 → MIDI → genre → MP3** architecture for the demo; see §4 and §9.)*
-- **What AI agents may touch (set by the user on 2026-11-09):**
-  1. the literature review and planning docs (`docs/`, this file);
-  2. **the web application**, only when the user asks to start it.
-
-  Do **not** write model-training, data-collection or evaluation code, or create notebooks, unless the user explicitly asks.
+- **Project (as built, December 2026):** Mindscape moves a piece of music into another genre (classical, jazz, metal, pop) while keeping its melody. Four approaches: the **VAE** (ours, `model/`), **ACE-Step 1.5 + LoRA** (team fine-tune), **MusicGen-Melody** (as released) and the **Orchestra GPT** (William, `orchestra/`). The static site (`site/`) runs the VAE live in the browser and plays the team's examples of the other three.
+- **Start with `docs/PROJECT_OVERVIEW.md`** (the whole project) and `docs/README.md` (the map of every document). The written deliverable is `docs/REPORT.md` plus the team document's sections in `docs/team-document/` (numbered in the team's order).
+- **Numbers:** quote only the team's own results (`model/README.md`, `orchestra/work/*.json`, the teammates' notebooks); write *to complete* where they are missing (constitution rule 5.6).
+- **Git:** the user commits, pushes and opens pull requests. Never push or sync.
+- **History:** `docs/planning/` and `docs/literature/` describe the November plan (classical ↔ rock, three trained components, a MIDI demo). Keep them as they were; the status log (§9) records how the project got to where it is.
 
 ---
 
@@ -32,15 +23,18 @@ All paths are relative to the repository root.
 | File | Owner / audience | Rules |
 |---|---|---|
 | `README.md` | Public landing page of the GitHub repo | Keep its layout tree, document table and links in sync with this map |
-| `docs/Advanced AI Project.md` | Team (likely exported from a shared doc) | Read-only for agents unless asked |
-| `docs/LITERATURE_REVIEW.md` | Graders + team (**primary review, v3.1**; was `LITERATURE_REVIEW_SHORT.md` until 2026-11-09) | ≈5.3k-word main body, 84 references, brief-compliance table (§1.5), evidence-graded table (§3.7), models and tools in Appendix A. Keep it short. Keep the section numbering stable, because other docs cite "SR §x" |
-| `docs/LITERATURE_REVIEW_Extended.md` | Evidence (v2, extended; was `LITERATURE_REVIEW.md` until 2026-11-09) | Full 157-reference evidence base, model fact sheets in Appendix A. Apply corrections only; don't expand. Other docs cite it as "LR §x" |
-| `docs/LIT_REVIEW_SUMMARY.md` | Team (quick reference) | Condensed version of the review. **Update it whenever the full review changes**, and add no claims that aren't in the full review |
-| `docs/PLANNING_SUMMARY.md` | Team | Plan v3: mirrors `docs/Advanced AI Project.md` + literature-driven proposals. Update it when plans change |
-| `docs/AGENTS.md` | AI agents (this file) | Keep the status log (§9) current. It is not at the repo root, so harnesses that auto-load a root `AGENTS.md` won't find it; point them here |
+| `docs/planning/Advanced AI Project.md` | Team (likely exported from a shared doc) | Read-only for agents unless asked |
+| `docs/literature/LITERATURE_REVIEW.md` | Graders + team (**primary review, v3.1**; was `LITERATURE_REVIEW_SHORT.md` until 2026-11-09) | ≈5.3k-word main body, 84 references, brief-compliance table (§1.5), evidence-graded table (§3.7), models and tools in Appendix A. Keep it short. Keep the section numbering stable, because other docs cite "SR §x" |
+| `docs/literature/LITERATURE_REVIEW_Extended.md` | Evidence (v2, extended; was `LITERATURE_REVIEW.md` until 2026-11-09) | Full 157-reference evidence base, model fact sheets in Appendix A. Apply corrections only; don't expand. Other docs cite it as "LR §x" |
+| `docs/literature/LIT_REVIEW_SUMMARY.md` | Team (quick reference) | Condensed version of the review. **Update it whenever the full review changes**, and add no claims that aren't in the full review |
+| `docs/planning/PLANNING_SUMMARY.md` | Team | Plan v3: mirrors `docs/planning/Advanced AI Project.md` + literature-driven proposals. Update it when plans change |
+| `docs/README.md` | Everyone | The map of every document. Keep it in step when a document is added, moved or removed |
+| `docs/PROJECT_OVERVIEW.md` | Team, graders, newcomers (since 2026-12-13) | The whole project on one page. Keep its numbers identical to `REPORT.md` and the team document |
+| `docs/team-document/` | The team's written document (since 2026-12-13; was `docs/written/`) | One paste-ready section per file, numbered in the team's order (01 introduction … 10 code and notebooks); its `README.md` lists owners and what is still *to complete* |
+| `docs/engineering/AGENTS.md` | AI agents (this file) | Keep the status log (§9) current. It is not at the repo root, so harnesses that auto-load a root `AGENTS.md` won't find it; point them here |
 | `docs/REPORT.md` | Graders (**the written deliverable**, since 2026-12-12) | Covers every brief item; cites `model/README.md`, `site/demo/metrics.json` and the literature review for its numbers. Keep it in step when results change. Three "To complete" notes are for the team (LoRA data and settings, names) |
 | `presentation/` (git-ignored, local only) | Presentation audience | Not in the repository since 2026-12-12; the team's deck is in Canva. A local `build_deck.js` may exist; never commit it or its PPTX |
-| `docs/CONSTITUTION.md` | Site, server and scripts (since 2026-12-10) | **Read before changing ids, presets, colours, the manifest/metrics schemas or the server API.** Genre/preset/method ids, the strength table, the adapter contract, honesty and privacy rules |
+| `docs/engineering/CONSTITUTION.md` | Site, server and scripts (since 2026-12-10) | **Read before changing ids, presets, colours, the manifest/metrics schemas or the server API.** Genre/preset/method ids, the strength table, the adapter contract, honesty and privacy rules |
 | `site/` | Website (static, v2 since 2026-12-10) | Plain HTML/CSS/JS, no build. Read `site/README.md` first. `site/js/config.js` is the single source of genres, presets and methods (the server reads it too). `site/demo/audio/` publishes **credited GTZAN excerpts and model outputs** (user decision 2026-12-10: educational, credited, takedown on request). Never commit WAVs, checkpoints or training data |
 | `server/` | Optional FastAPI model server + Colab notebook (since 2026-12-10) | ACE-Step 1.5 + LoRA, MusicGen-Melody and the VAE behind one contract (`server/README.md`). Settings in `presets.yaml` (`presets.lowvram.yaml` below 14 GB). All three backends ran on the local RTX 3080 on 2026-12-11 (`start_local.ps1`); the LoRA path and the Colab notebook are **untested** |
 | `model/` | The team's VAE (training, evaluation, `vae/export_web.py`) | `model/README.md`. `model/runs/` is git-ignored; the site and server use `model/runs/demo/best.pt` |
@@ -52,7 +46,7 @@ All paths are relative to the repository root.
 
 ## 2. Verified technical facts (for planning and the web app)
 
-All facts below were checked on 2026-11-09. Details and citations are in LR Appendix A (`docs/LITERATURE_REVIEW_Extended.md`) and SR Appendix A (`docs/LITERATURE_REVIEW.md`).
+All facts below were checked on 2026-11-09. Details and citations are in LR Appendix A (`docs/literature/LITERATURE_REVIEW_Extended.md`) and SR Appendix A (`docs/literature/LITERATURE_REVIEW.md`).
 
 | Model | Licence | Genre-transfer entry point | Hardware (vendor figures) |
 |---|---|---|---|
@@ -86,7 +80,7 @@ Ask the user before creating environments, installing packages or downloading mo
 
 ## 4. Web application guidance (started 2026-11-09)
 
-**Current implementation (v2, 2026-12-10): one site, three genre-transfer models + a baseline.** Rules and vocabulary: `docs/CONSTITUTION.md`; developer guide: `site/README.md`.
+**Current implementation (v2, 2026-12-10): one site, three genre-transfer models + a baseline.** Rules and vocabulary: `docs/engineering/CONSTITUTION.md`; developer guide: `site/README.md`.
 
 - **Genres:** classical, jazz, metal, pop (12 directions), the four the team's models share. **Strength:** Subtle / Balanced / Bold, mapped per model in `site/js/config.js`.
 - **Methods:**
@@ -130,7 +124,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 
 1. Stay within the AI scope in §0. If a request implies model training, data pipelines or notebooks, confirm with the user first.
 2. Ask before installs, model downloads, `git` operations, sending audio to external APIs, and publishing anything.
-3. Don't edit `docs/Advanced AI Project.md` or files outside this repository without being asked.
+3. Don't edit `docs/planning/Advanced AI Project.md` or files outside this repository without being asked.
 4. **No unverified citations.** Verify new references (§6) and mark vendor-only claims as such.
 5. Use copyrighted songs only on the user's machine. The one exception is the user's 2026-12-10 decision to publish the credited GTZAN gallery in `site/demo/audio/` (educational, credited, takedown on request); don't publish other copyrighted audio without asking.
 6. Report honestly: if something fails, say so and show the output.
@@ -169,7 +163,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 - exact deadline;
 - teammates' GPU specs;
 - roles;
-- whether to copy `docs/PLANNING_SUMMARY.md` §13 into `docs/Advanced AI Project.md`;
+- whether to copy `docs/planning/PLANNING_SUMMARY.md` §13 into `docs/planning/Advanced AI Project.md`;
 - git: what to do with the stale local `master` branch. Pages deploys only from merged PRs into `prod` (user decision, 2026-11-09);
 - whether to delete the stray `Mindscape-genre-transfer/` folder.
 
@@ -178,11 +172,11 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 ## 9. Status log (append, newest last)
 
 - **2026-11-04:** v1 docs created, assuming a MIDI-only project. Superseded.
-- **2026-11-09:** The user clarified that the project is defined by `Advanced AI Project.md` (audio-upload genre-transfer web app). Rewrote `docs/LITERATURE_REVIEW.md` (v2, audio-first, 157 references with all arXiv IDs API-checked, research questions mapped to plan items), `docs/PLANNING_SUMMARY.md` (plan v2 + proposed changes) and this file. Scope for AI set to the lit review and docs, plus the web app when asked.
+- **2026-11-09:** The user clarified that the project is defined by `Advanced AI Project.md` (audio-upload genre-transfer web app). Rewrote `docs/literature/LITERATURE_REVIEW.md` (v2, audio-first, 157 references with all arXiv IDs API-checked, research questions mapped to plan items), `docs/planning/PLANNING_SUMMARY.md` (plan v2 + proposed changes) and this file. Scope for AI set to the lit review and docs, plus the web app when asked.
 - **2026-11-09 (later):** Critical review and rework (plan approved by the user).
   - Created `docs/LITERATURE_REVIEW_SHORT.md` (v3: ≈5k words, 79 refs, all 72 arXiv IDs re-verified, evidence-graded table, new style-embeddings and personalisation sections).
   - Marked the long review as evidence and applied corrections (removed the unverifiable Suno claim, softened the ACE-Step Cover mechanism, verified the Louie et al. N=21).
-  - Rewrote `docs/PLANNING_SUMMARY.md` (v3 scope tiers, timeline, honest assessment) and `docs/LIT_REVIEW_SUMMARY.md`.
+  - Rewrote `docs/planning/PLANNING_SUMMARY.md` (v3 scope tiers, timeline, honest assessment) and `docs/literature/LIT_REVIEW_SUMMARY.md`.
   - Next: the user reviews; feasibility spikes on the RTX 3080 (team task); web app on request.
 - **2026-11-09 (later):**
   - **Short review v3.1:** brief-compliance table (§1.5), symbolic-generation background, tools and libraries section (§2.4); 84 refs, ≈5.3k words.
@@ -206,9 +200,9 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
 - **2026-11-09 (later): repository reorganised by the user.**
   - The project moved from `Advanced AI/Project/` to its own folder, `Advanced AI Project/`, which is now the git root. `AGENTS.md` and `Advanced AI Project.md` moved into `docs/`.
   - New public repo `DVelascoHerruzo/Mindscape-genre-transfer` with branches `dev` (default) and `prod`. Initial commit `f180b9e` includes everything up to the colour-theme entry above.
-  - Review files renamed (uncommitted): the short review became `docs/LITERATURE_REVIEW.md`, and the extended one became `docs/LITERATURE_REVIEW_Extended.md`. The "SR"/"LR" citation labels are unchanged.
+  - Review files renamed (uncommitted): the short review became `docs/literature/LITERATURE_REVIEW.md`, and the extended one became `docs/literature/LITERATURE_REVIEW_Extended.md`. The "SR"/"LR" citation labels are unchanged.
   - This file was updated to the new layout.
-  - **Cross-links fixed** (at the user's request): `README.md` (layout tree, document table, links, Pages URL), `docs/PLANNING_SUMMARY.md`, `docs/LIT_REVIEW_SUMMARY.md`, and the companion/status notes at the top of both reviews. Links inside `docs/` are now same-folder links (e.g. `Advanced%20AI%20Project.md`, `AGENTS.md`).
+  - **Cross-links fixed** (at the user's request): `README.md` (layout tree, document table, links, Pages URL), `docs/planning/PLANNING_SUMMARY.md`, `docs/literature/LIT_REVIEW_SUMMARY.md`, and the companion/status notes at the top of both reviews. Links inside `docs/` are now same-folder links (e.g. `Advanced%20AI%20Project.md`, `AGENTS.md`).
   - **Pages workflow** now triggers on `prod` instead of `main`. Pages itself still has to be enabled in the GitHub settings.
   - **Nothing committed** (the user said not to commit).
 - **2026-11-09 (later): Pages deploys only on merged PRs into `prod`** (user request; "do not push").
@@ -237,7 +231,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
     - keep the look but modernise it;
     - keep the MIDI pipeline as a 4th "baseline" method.
   - New:
-    - `docs/CONSTITUTION.md`;
+    - `docs/engineering/CONSTITUTION.md`;
     - `model/vae/export_web.py` → `site/models/vae/` (ONNX, 32 MB);
     - `site/js/vae/` (the in-browser VAE);
     - `site/js/config.js`, `server.js`, `views.js`, `charts.js`, and rewritten `app.js`, `index.html`, `css/style.css`, `player.js`, `background.js`, `audio-core.js` (`synth.js` removed);
@@ -259,7 +253,7 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
   - Committed locally on `feature/site-v2`; not pushed (ask first).
 - **2026-12-10 (later): no "AI-generated" labels on the site** (user decision: the project already documents its AI use outside the site).
   - Removed from the site: the Takes badge, the "AI" marks in Compare, the toast suffix, the download tooltip, the privacy-note sentence and the About bullet. Removed from the manifest credit and `scripts/build_demo.py`.
-  - `docs/CONSTITUTION.md` §5.1 updated.
+  - `docs/engineering/CONSTITUTION.md` §5.1 updated.
   - The GPU-server connection stays, and so do `server/` and the notebook.
   - `model/runs/demo/best.pt` is now the user's original `best.pt.zip` (identical weights; `vae_meta.json` records its sha256 `96bb67e2…`).
 - **2026-12-10 (late night): every model runs on any upload from the live site** (user: "we should have the website switch a way to use all models").
@@ -315,6 +309,17 @@ Nice-to-haves (history, sharing, deletion, roles, showcase, deployment, testing,
     - `check_site.py` now checks that every examples model has every direction, and no longer checks the `hf` config.
     - Verified in headless Chrome at 1440 and 390 px: VAE on a demo clip and an upload, both examples models, the reference clip, every page, with no overflow and 0 console errors.
   - **Docs:**
-    - `docs/written/` holds paste-ready sections for the team document: `GPT_ORCHESTRA.md` (William's part), `WEB_ARCHITECTURE.md` (David's part), `DEPLOYMENT_STRATEGY.md`, `CONCLUSION.md`, `ETHICS.md`, `LESSONS_LEARNED.md` and `NOTEBOOKS_AND_CODE.md` (teammates' notebook links marked "to complete").
+    - `docs/team-document/` holds paste-ready sections for the team document: `GPT_ORCHESTRA.md` (William's part), `WEB_ARCHITECTURE.md` (David's part), `DEPLOYMENT_STRATEGY.md`, `CONCLUSION.md`, `ETHICS.md`, `LESSONS_LEARNED.md` and `NOTEBOOKS_AND_CODE.md` (teammates' notebook links marked "to complete").
     - README, CONSTITUTION and REPORT describe four approaches. Constitution rule 5.6: the site and the deck quote only the team's own results.
   - **Presentation:** rebuilt in the teammate's structure (intro, objective, audio in deep learning, approaches with results, website architecture, ethics, lessons learned). It uses no CLAP gallery numbers and no cover-noise sweep, and leaves an ACE-Step/MusicGen results slot for the teammates' notebook numbers.
+- **2026-12-13 (later): the Orchestra GPT plays on the site** (the user: add the orchestra GPT to the site, make it work, generate examples).
+  - **Rebuilt the model from `orchestra/`** on the RTX 3080, outside OneDrive in `C:\musicst\orchestra-run` (its `work/` holds the MIDI, `data.pkl`, `model.pt`; nothing of it is in git).
+    - Environment `C:\musicst\orchestra-env`: Python 3.12, torch 2.7.1+cu128, the `pyproject.toml` dependencies, `orchestra` installed with `-e --no-deps`. On Windows `basic-pitch` must be installed with `--no-deps` plus `onnxruntime`: its pip metadata asks for TensorFlow < 2.15.1, which has no Python 3.12 wheel, and it then uses its bundled ONNX model. FluidSynth 2.6.4 is the official Windows build in `C:\musicst\fluidsynth` (put its `bin` on PATH); uv and curl need the system certificates here (`--system-certs`).
+    - `orchestra data`: 888 / 49 / 49 pieces, as in William's run, but 59,557 / 2,688 / 3,649 examples (his: 61,158 / 2,751 / 3,728), probably library versions. `orchestra train`: 3 min 20 s; the same size won (big), final validation loss 0.901 (his 0.862). `orchestra evaluate`: tune kept 0.97 (0.949), chord fit 0.75 (0.747), silence 0.13 (0.134), notes per beat 8.26 (7.8), test loss 1.031 (0.981). The site and docs keep quoting William's numbers and mention the rebuild next to them.
+  - **Examples:** `scripts/build_orchestra_demo.py` (new) runs the unchanged pipeline on the jazz, metal and pop demo clips → classical (the classical clip is skipped), pads the first beat so the A/B lines up, encodes MP3 128 kb/s to `site/demo/audio/<clip>/orchestra-gpt_classical.mp3` and adds `outputs["orchestra-gpt"]` and `settings["orchestra-gpt"]` to the manifest. Deterministic (seed 0): a second run gave byte-identical files. `scripts/build_demo.py` now keeps these files and entries when it rebuilds the gallery. Check: each output's chroma is closer to its own source (0.78–0.81) than to the other clips (0.58–0.65). Nobody has listened to them yet.
+  - **Site:** `config.js` method `orchestra-gpt` (`runs: ["gallery"]`, `targets: ["classical"]`, swatch 4). The Studio moves the wheel to Classical, loads a demo clip that has an example, and says so on other genres and on the classical clip. Compare has a fifth column ("only goes to Classical" elsewhere). `check_site.py` accepts `targets`. Models has "The examples on this site". Verified in headless Chrome (studio, examples, orchestra, compare, upload swap, pages, phone): 0 console errors.
+  - **Docs and deck** updated (README, CONSTITUTION §4.3, REPORT §4.5, `docs/team-document/`); deck slides 5, 12, 14 and the closing slide, with a new Studio screenshot.
+- **2026-12-13 (last): docs reorganised, project overview, "how it connects" slide** (the user: reorganise the docs following the brief PDF and the team-document structure, add one document about the whole project, a slide on how everything connects, screenshots of the final site).
+  - **Layout:** `docs/README.md` (map: which document for what), `docs/PROJECT_OVERVIEW.md` (the whole project on one page, with the "how everything connects" diagram), `docs/team-document/` numbered 01–10 in the teammate's order plus William's and David's parts, deployment and conclusion (`01_INTRODUCTION_AND_OBJECTIVE`, `02_AUDIO_IN_DEEP_LEARNING`, `03_APPROACHES_AND_RESULTS` new; the `docs/written/*` files moved here and renamed `04_ORCHESTRA_GPT` … `10_CODE_AND_NOTEBOOKS`; older log entries above use the pre-move names), `docs/literature/` (the three review files), `docs/planning/` (history), `docs/engineering/` (CONSTITUTION, this file). Links and path strings were updated in 25 files; a link check over `docs/` and the README finds none broken.
+  - **Deck:** new slide 14 "How everything connects" (data → model → output → where you see it, one row per approach); website, ethics and lessons renumbered 15–17; 18 slides, `validate.py` passes.
+  - **Screenshots** of every page (desktop and phone) and the new slide are in `presentation/screenshots/` (git-ignored). `node --check` and `check_site.py` pass after the move.

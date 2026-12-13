@@ -17,7 +17,7 @@ Our four approaches differ by three orders of magnitude in size. So one deployme
 - No server, so it costs nothing and is always online.
 - The VAE runs **client-side**: ONNX Runtime Web (WebAssembly) in a Web Worker, with the signal processing ported to JavaScript and checked against PyTorch. The first visit downloads 32 MB; after that, a 30 s clip takes about 5–14 s to transform on a normal PC.
 - **Privacy by design:** the visitor's audio never leaves the device.
-- The ACE-Step + LoRA and MusicGen outputs are static MP3 files (4 demo clips × 3 target genres each), so visitors can compare all three audio models on the same inputs.
+- The ACE-Step + LoRA and MusicGen outputs are static MP3 files (4 demo clips × 3 target genres each), and so are the Orchestra GPT's (the demo clips → classical). Visitors can compare all four models on the same inputs. The orchestra examples are rendered offline with `scripts/build_orchestra_demo.py` (a GPU for Demucs, FluidSynth for the sound), which keeps the site static.
 
 **2. Release process.**
 - Work happens on branches and is merged into `dev`.

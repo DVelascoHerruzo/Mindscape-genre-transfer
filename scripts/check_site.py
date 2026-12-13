@@ -1,4 +1,4 @@
-"""Consistency checks for the static site and the model server (docs/CONSTITUTION.md).
+"""Consistency checks for the static site and the model server (docs/engineering/CONSTITUTION.md).
 
     python scripts/check_site.py          # from the repository root; needs pyyaml
 
@@ -9,8 +9,9 @@ Checks that:
     (the site is served from /Mindscape-genre-transfer/ on GitHub Pages);
   * every local stylesheet and script in index.html ends in ?v=dev, which the deploy stamps with the
     commit, so a browser never mixes a new page with cached old CSS/JS;
-  * every model that does not run in the browser (ACE-Step + LoRA, MusicGen: the site plays the team's
-    examples) has an example for every demo clip and every other genre;
+  * every model that does not run in the browser (ACE-Step + LoRA, MusicGen, the Orchestra GPT: the site
+    plays the team's examples) has an example for every demo clip and every other genre, or, for a model
+    with "targets" (the Orchestra GPT goes to classical only), for every target of the clips it covers;
   * server/presets.yaml (the team's experiment server, not used by the site) covers every genre and server model;
   * no file under site/ is a WAV or over GitHub's 100 MB limit.
 Exits 1 with a list of problems, 0 when everything passes. Never changes anything.
@@ -98,7 +99,7 @@ def main():
             for k in ("id", "label", "short", "kind", "tagline", "runs", "params"):
                 if k not in m:
                     problem(f"config.js method {m.get('id')}: missing {k}")
-            if set(m.get("params", {})) != set(preset_ids):
+            if ("browser" in m.get("runs", []) or "server" in m.get("runs", [])) and set(m.get("params", {})) != set(preset_ids):
                 problem(f"config.js method {m['id']}: params must cover presets {preset_ids}")
         server_models = [m["id"] for m in cfg["methods"] if "server" in m["runs"]]
 
@@ -124,9 +125,17 @@ def main():
             for m in cfg["methods"]:
                 if "browser" in m["runs"]:
                     continue
-                for s in manifest.get("sources", []):
+                # A model with "targets" goes only to those genres (the Orchestra GPT: classical), and only from
+                # the sources it has examples for; every other examples model covers every direction.
+                targets = set(m.get("targets", genres))
+                if targets - set(genres):
+                    problem(f"config.js method {m['id']}: unknown targets {sorted(targets - set(genres))}")
+                covered = [s for s in manifest.get("sources", []) if m["id"] in (s.get("outputs") or {})]
+                if not covered:
+                    problem(f"manifest: no examples at all for {m['id']}")
+                for s in (covered if "targets" in m else manifest.get("sources", [])):
                     have = set((s.get("outputs") or {}).get(m["id"], {}))
-                    want = set(genres) - {s.get("genre")}
+                    want = targets - {s.get("genre")}
                     if have != want:
                         problem(f"manifest source {s.get('id')}: {m['id']} examples {sorted(have)} should be {sorted(want)}")
             for g in genres:

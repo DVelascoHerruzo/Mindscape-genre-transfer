@@ -1,4 +1,4 @@
-/* Single source of truth for genres, models, strength presets and captions (docs/CONSTITUTION.md §3).
+/* Single source of truth for genres, models, strength presets and captions (docs/engineering/CONSTITUTION.md §3).
    Everything after "window.MS_CONFIG =" must stay strict JSON: server/app.py and
    scripts/check_site.py parse this file. No comments, single quotes or trailing commas inside. */
 window.MS_CONFIG = {
@@ -50,6 +50,17 @@ window.MS_CONFIG = {
       "tagline": "Melody-conditioned transformer · the team's examples",
       "runs": ["server", "gallery"],
       "params": { "subtle": { "guidance_scale": 2.0 }, "balanced": { "guidance_scale": 3.0 }, "bold": { "guidance_scale": 4.5 } }
+    },
+    {
+      "id": "orchestra-gpt",
+      "label": "Orchestra GPT",
+      "short": "Orchestra GPT",
+      "kind": "model",
+      "tagline": "Our GPT writes an orchestra around the melody · goes to Classical",
+      "runs": ["gallery"],
+      "targets": ["classical"],
+      "needs": "a clear melody (the singer, or the lead instrument)",
+      "params": {}
     }
   ]
 };

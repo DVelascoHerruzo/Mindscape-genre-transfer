@@ -1,8 +1,8 @@
 # Mindscape site
 
-The static site for the project. In the **Studio** our VAE changes the genre of any clip live in the browser, and the examples the team rendered with **ACE-Step 1.5 + LoRA** and **MusicGen** play from the same wheel. **Compare** puts the three audio models side by side, **Models** explains all four approaches (including the orchestra GPT) and **Results** shows the evaluations of the two models we trained from scratch. There is no build step: plain HTML, CSS and JavaScript, served as-is by GitHub Pages.
+The static site for the project. In the **Studio** our VAE changes the genre of any clip live in the browser, and the examples the team rendered with **ACE-Step 1.5 + LoRA**, **MusicGen** and the **Orchestra GPT** play from the same wheel. **Compare** puts the four models side by side, **Models** explains all four approaches (including the orchestra GPT) and **Results** shows the evaluations of the two models we trained from scratch. There is no build step: plain HTML, CSS and JavaScript, served as-is by GitHub Pages.
 
-Shared vocabulary, rules and schemas: [`docs/CONSTITUTION.md`](../docs/CONSTITUTION.md). Read it before changing ids, presets, colours or the manifest.
+Shared vocabulary, rules and schemas: [`docs/engineering/CONSTITUTION.md`](../docs/engineering/CONSTITUTION.md). Read it before changing ids, presets, colours or the manifest.
 
 ## Run it locally
 
@@ -25,7 +25,7 @@ If downloads stall locally (on our Windows test machine, `python -m http.server`
 | **MusicGen-Melody** | the team's 12 examples | same as ACE-Step |
 | **Orchestra GPT** (ours) | described on Models and Results | a Python pipeline (Demucs, Basic Pitch, a GPT, FluidSynth) in [`orchestra/`](../orchestra/). Its test songs are copyrighted, so no audio is published |
 
-**Privacy wording must stay true:** nothing is uploaded anywhere. The VAE runs on the device; the ACE-Step and MusicGen takes are files that ship with the site.
+**Privacy wording must stay true:** nothing is uploaded anywhere. The VAE runs on the device; the ACE-Step, MusicGen and Orchestra GPT takes are files that ship with the site.
 
 The team's model server ([`server/`](../server/)) is an experiment tool for rendering takes on a GPU; the site does not connect to it.
 
@@ -60,7 +60,7 @@ Rules that keep Pages working:
 
 - **Relative URLs only.** The site lives under `/Mindscape-genre-transfer/`, so `/js/app.js` would break while `js/app.js` works. `check_site.py` enforces this.
 - **No WAVs and nothing over 100 MB** in `site/`. Audio is MP3.
-- **Every examples model has every direction.** `check_site.py` checks that ACE-Step and MusicGen have an example for each demo clip and each other genre, and that each genre has a reference clip.
+- **Every examples model has every direction.** `check_site.py` checks that ACE-Step and MusicGen have an example for each demo clip and each other genre, that a model with `targets` (the Orchestra GPT → classical) has one for each of its targets on every clip it covers, and that each genre has a reference clip.
 - Merging `dev` → `prod` publishes the GTZAN gallery clips: they are credited, and get taken down on request.
 
 One-time repository settings:

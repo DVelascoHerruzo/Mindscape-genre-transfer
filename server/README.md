@@ -8,7 +8,7 @@ plus the **VAE** (CPU is fine). It is the team's experiment tool for rendering t
 > links described below belong to an earlier version of the site; to use the server today, call
 > its API directly (§ API).
 
-The contract (ids, presets, API) is in [`docs/CONSTITUTION.md`](../docs/CONSTITUTION.md) §3–4.
+The contract (ids, presets, API) is in [`docs/engineering/CONSTITUTION.md`](../docs/engineering/CONSTITUTION.md) §3–4.
 Genres, presets and the strength → parameter mapping are read from [`site/js/config.js`](../site/js/config.js),
 so the site and the server cannot drift apart. Server-only settings live in [`presets.yaml`](presets.yaml).
 
@@ -86,7 +86,7 @@ ACE-Step and MusicGen get a caption for the target genre from `site/js/config.js
 overrides them on the server only. A prompt typed on the site is appended to it.
 
 The site can also run ACE-Step and MusicGen without this server, on their public Hugging Face
-Spaces (docs/CONSTITUTION.md §4.3). Use this server when you need what the Spaces can't do: the
+Spaces (docs/engineering/CONSTITUTION.md §4.3). Use this server when you need what the Spaces can't do: the
 team's LoRA, MusicGen's strength presets, longer MusicGen output, or no daily quota.
 
 > **Tested on an RTX 3080 (10 GB), Windows, 2026-12-11** (`start_local.ps1`, which picks

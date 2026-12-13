@@ -2,7 +2,7 @@
 
 **The rules every part of the project follows, so the site, the server, the models and the documents stay consistent.** Read this before you change any of them. If you have to break a rule, change it here first and say why in the commit.
 
-Last updated: 13 December 2026 (four approaches: VAE, ACE-Step + LoRA, MusicGen, orchestra GPT; the site runs the VAE live and plays the team's ACE-Step and MusicGen examples).
+Last updated: 13 December 2026 (four approaches: VAE, ACE-Step + LoRA, MusicGen, orchestra GPT; the site runs the VAE live and plays the team's ACE-Step, MusicGen and Orchestra GPT examples).
 
 ---
 
@@ -41,7 +41,7 @@ That makes 12 directions (source → target, source ≠ target). The VAE checkpo
 | `vae` | VAE | Our content/style VAE on log-mel spectrograms, **trained from scratch** (`model/`) + Griffin-Lim (BigVGAN on the server if downloaded) | **Live in the browser** (ONNX) on any clip; also the experiment server | our code; BigVGAN MIT |
 | `ace-step-lora` | ACE-Step 1.5 + LoRA | Latent diffusion transformer, *Cover* task, with genre LoRA adapters **fine-tuned by the team** | On the site: the team's 12 example renders (demo clips). Rendered on a GPU (team notebooks; the experiment server) | MIT |
 | `musicgen` | MusicGen | Autoregressive transformer over EnCodec tokens with text + melody (chroma) conditioning | On the site: the team's 12 example renders (demo clips). Rendered on a GPU | code MIT, **weights CC BY-NC 4.0** |
-| *(not on the site's wheel)* | Orchestra GPT | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, a GPT-2 **trained from scratch** on 986 orchestral MIDI pieces writes the orchestra (`orchestra/`) | Python (laptop); described on the site's Models and Results pages | our code; dataset MIT; Demucs MIT; Basic Pitch Apache-2.0 |
+| `orchestra-gpt` | Orchestra GPT | A pop song → a classical orchestra: Demucs + Basic Pitch + librosa read the song, a GPT-2 **trained from scratch** on 986 orchestral MIDI pieces writes the orchestra (`orchestra/`) | On the site: the team's examples toward classical (`targets: ["classical"]`) on the demo clips where it hears a melody. Rendered with `orchestra compose` (GPU for Demucs; FluidSynth) | our code; dataset MIT; Demucs MIT; Basic Pitch Apache-2.0 |
 
 Always talk about **four approaches**: two trained from scratch by us (VAE, orchestra GPT), one fine-tuned by the team (ACE-Step + LoRA) and one used as released (MusicGen). The earlier in-browser MIDI arranger was not one of the team's models and has been removed; do not bring it back.
 
@@ -113,7 +113,9 @@ A method whose `runs` in `config.js` does not include `browser` is played from t
 - turning the wheel plays `outputs[method][target]` of the current demo clip, and the clip's own genre plays the original;
 - the takes list adds the real clip of the target genre (`references`).
 
-`scripts/check_site.py` checks that every such method has an example for every demo clip and every other genre. The earlier Hugging Face route (`hf.js`) and the in-site server connection (`server.js`) were removed: the free Spaces had small GPU quotas and no LoRA.
+A method can list `targets` (the Orchestra GPT: `["classical"]`): the wheel then plays examples only toward those genres, choosing it moves the wheel to its first target and loads a demo clip it has examples for, and the other genres say so instead of playing.
+
+`scripts/check_site.py` checks that every such method has an example for every demo clip and every other genre, or, with `targets`, for every target of each clip it covers. The earlier Hugging Face route (`hf.js`) and the in-site server connection (`server.js`) were removed: the free Spaces had small GPU quotas and no LoRA.
 
 ### 4.4 Gallery manifest (`site/demo/manifest.json`, version 2)
 
@@ -135,7 +137,7 @@ A method whose `runs` in `config.js` does not include `browser` is played from t
 ## 5. Honesty rules
 
 1. **AI use is disclosed in the project documentation, not on the site** (user decision, 2026-12-10). The site does not label individual outputs; say plainly which model made a take (take names, Compare columns). Downloads are named `…_mindscape-<method>-<target>.wav`.
-2. **Privacy wording must be exact.** The VAE runs on the device and uploads never leave it. The site sends nothing anywhere: the ACE-Step and MusicGen takes are files rendered by the team. If live remote generation is ever added back, the site must say where a clip goes before it is sent.
+2. **Privacy wording must be exact.** The VAE runs on the device and uploads never leave it. The site sends nothing anywhere: the ACE-Step, MusicGen and Orchestra GPT takes are files rendered by the team. If live remote generation is ever added back, the site must say where a clip goes before it is sent.
 3. **Show caveats next to results:**
    - one clip per direction in the gallery;
    - the VAE was trained on MIDI-synthesised audio;
@@ -144,7 +146,7 @@ A method whose `runs` in `config.js` does not include `browser` is played from t
    - the orchestra GPT's scores are on classical test music, not on songs.
 6. **Numbers come from the team's own results.** The site and the presentation quote `model/README.md` (VAE), `orchestra/work/*.json` and the orchestra notebook, and the teammates' ACE-Step and MusicGen notebooks. The automatic CLAP/chroma gallery scores (`site/demo/metrics.json`) and the ACE-Step cover-noise sweep are kept in the repository and the report's appendix, but are not shown on the site or in the presentation.
 7. **Copyrighted songs stay private.** The orchestra GPT's songs (`orchestra/songs/`), its outputs (`orchestra/output/`) and the notebook with audio are never published.
-4. **No invented claims.** Facts about models come from `docs/LITERATURE_REVIEW.md` (verified references) or the model's own documentation. Unknowns are said to be unknown.
+4. **No invented claims.** Facts about models come from `docs/literature/LITERATURE_REVIEW.md` (verified references) or the model's own documentation. Unknowns are said to be unknown.
 5. **Data and licences:**
    - The gallery's source and reference clips come from GTZAN (published for teaching and research, with credit and a takedown note).
    - The VAE's training MIDI (pop, metal and jazz arrangements of copyrighted songs) is **never** published.
@@ -186,11 +188,11 @@ A method whose `runs` in `config.js` does not include `browser` is played from t
 
 | Brief item | Where it is answered |
 |---|---|
-| Literature review (techniques, architectures, tools) | `docs/LITERATURE_REVIEW.md`, `docs/REPORT.md` §2; site → About |
+| Literature review (techniques, architectures, tools) | `docs/literature/LITERATURE_REVIEW.md`, `docs/REPORT.md` §2; site → About |
 | Data collection & preprocessing | `docs/REPORT.md` §3, `model/README.md` (Data), `model/vae/prepare.py`; site → Models |
 | Explore / choose / design / train architectures, hyperparameters | `docs/REPORT.md` §4–5, `model/` (VAE: β sweep, pair rate, 6k vs 18k steps), `orchestra/` (GPT size by successive halving, tune-then-memory training), ACE-Step LoRA (team notebooks); site → Models |
 | Extract style embeddings | `docs/REPORT.md` §6: VAE style encoder `z_s` (per-genre centroids and examples), the ACE-Step caption embedding reshaped by the LoRA, the MusicGen caption embedding with chroma as content, and CLAP embeddings as an independent judge; site → Studio style map, Models |
 | Transfer mechanism | `docs/REPORT.md` §7: VAE `z_s` interpolation; ACE-Step *Cover* + LoRA; MusicGen melody conditioning; site → Studio |
 | Evaluation | `docs/REPORT.md` §8, `model/README.md`, `orchestra/work/test.json`, the team notebooks; site → Results |
 | Ethics | §5, `docs/REPORT.md` §10; site → About |
-| Deliverables: document · code · presentation | `docs/REPORT.md` and the paste-ready sections in `docs/written/` · this repo · the presentation (in the team's Canva; not in git) and the site (deep links such as `#compare`, `#results`) |
+| Deliverables: document · code · presentation | `docs/REPORT.md` and the paste-ready sections in `docs/team-document/` · this repo · the presentation (in the team's Canva; not in git) and the site (deep links such as `#compare`, `#results`) |

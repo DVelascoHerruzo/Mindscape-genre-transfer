@@ -8,7 +8,7 @@ A song goes in (MP3). We hear its **singer**, its **chords** and its **band**. A
 
 There is no dataset of "pop song → orchestra version". But every orchestral score already contains its own tune and chords. So we take the tune and the chords out of real scores and train the model to write the orchestra back. This is **self-supervised learning**: the labels come from the data itself.
 
-Unlike the three audio models (VAE, ACE-Step + LoRA, MusicGen), this approach works on **notes (symbolic music)**, not on sound, and it does one direction: pop → classical orchestra.
+Unlike the three audio models (VAE, ACE-Step + LoRA, MusicGen), this approach works on **notes (symbolic music)**, not on sound, and it does one direction: a song with a melody → classical orchestra.
 
 ## Data and preprocessing
 
@@ -106,3 +106,7 @@ Only the GPT was trained by us. The other parts are pretrained tools or simple r
 ## Copyright
 
 The songs belong to their artists and labels, and they were used only as short excerpts for this university project. The `songs/` and `output/` folders, the trained weights and the notebook with its audio are **not published**. They are in `orchestra_extras.zip`, which is available from William on request. The Mozart test renders (real composer, our model, simple rule) contain no copyrighted songs and could be shown in the presentation.
+
+## On the website
+
+The site plays the Orchestra GPT's examples on the jazz, metal and pop demo clips → classical. For the site the model was rebuilt from `orchestra/` (`orchestra data`, `orchestra train`: 3 min 20 s on an RTX 3080, the same size chosen) and the unchanged pipeline was run with `scripts/build_orchestra_demo.py`. The rebuild scores close to the original on the same test: tune kept 0.97 (0.95), chord fit 0.75 (0.75), silence 0.13 (0.13), notes per beat 8.26 (7.80), test loss 1.031 (0.981). The classical clip is skipped because it is already classical. The jazz clip has no singer, so the pipeline follows its lead instrument, which Basic Pitch hears less well (21 melody notes, against 66 in the pop clip). The examples follow their own clip's harmony: the chroma of each output is closer to its own source (0.78–0.81) than to the other clips (0.58–0.65).

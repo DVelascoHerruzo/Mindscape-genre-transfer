@@ -1,6 +1,6 @@
 /* =====================================================================
    Mindscape v2: flat dark surfaces, hairline borders, Geist type, a calm
-   audio-reactive light field behind everything. Rules: docs/CONSTITUTION.md.
+   audio-reactive light field behind everything. Rules: docs/engineering/CONSTITUTION.md.
    Breakpoints: phone < 760px (tab bar) · desktop ≥ 1100px (3-column Studio,
    must match DESKTOP_MQ in js/app.js).
    ===================================================================== */
@@ -381,7 +381,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .compare-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .compare-bar .segmented { flex-wrap: wrap; }
 .compare-grid { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-.cg-row { display: grid; grid-template-columns: 136px repeat(4, minmax(160px, 1fr)); gap: 8px; min-width: 800px; }
+.cg-row { display: grid; grid-template-columns: 136px repeat(5, minmax(150px, 1fr)); gap: 8px; min-width: 900px; }
 .cg-head > div { display: flex; align-items: center; gap: 7px; padding: 4px 6px; font: 500 11px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 .cg-label { display: flex; flex-direction: column; justify-content: center; padding: 10px 6px; }
 .cg-head .cg-label { flex-direction: row; justify-content: flex-start; }

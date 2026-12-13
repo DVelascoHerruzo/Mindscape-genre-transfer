@@ -1,11 +1,11 @@
-/* The Compare view, built from demo/manifest.json: every gallery output of the three audio models next to a
+/* The Compare view, built from demo/manifest.json: every gallery output of the four models next to a
    real clip of the target genre. MSViews.init({ manifest, cfg, player }) is called once by app.js.
    (The Results page is static HTML: its numbers come from model/README.md and orchestra/work/test.json.) */
 (function () {
   'use strict';
 
-  const MODEL_IDS = ['vae', 'ace-step-lora', 'musicgen'];
-  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3 };
+  const MODEL_IDS = ['vae', 'ace-step-lora', 'musicgen', 'orchestra-gpt'];
+  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, 'orchestra-gpt': 4 };
   let ctx = null;
 
   const genre = (id) => ctx.cfg.genres.find((g) => g.id === id);
@@ -51,16 +51,18 @@
       r.appendChild(cell(m.references[t.id], `Reference · real ${t.label} clip`, 'a different, real piece'));
       MODEL_IDS.forEach((id) => {
         const url = src.outputs[id] && src.outputs[id][t.id];
-        r.appendChild(cell(url, `${method(id).label} · ${genre(src.genre).label} → ${t.label}`, id === 'vae' ? 'our model' : 'team example'));
+        const why = method(id).targets && !method(id).targets.includes(t.id) ? 'only goes to ' + method(id).targets.map((g) => genre(g).label).join(', ')
+          : method(id).targets ? 'no clear melody in this clip' : 'not available';
+        r.appendChild(cell(url, `${method(id).label} · ${genre(src.genre).label} → ${t.label}`, id === 'vae' ? 'our model' : 'team example', why));
       });
       grid.appendChild(r);
     });
   }
 
-  function cell(url, title, note) {
+  function cell(url, title, note, why) {
     const c = document.createElement('div');
     c.className = 'cg-cell';
-    if (!url) { c.innerHTML = '<span class="fine">not available</span>'; return c; }
+    if (!url) { c.innerHTML = `<span class="fine">${why || 'not available'}</span>`; return c; }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'cg-play';

@@ -6,7 +6,7 @@
 
 The site lets anyone hear the project without installing anything:
 - change the genre of their own clip with **our VAE**;
-- compare it with the **ACE-Step + LoRA** and **MusicGen** examples the team rendered;
+- compare it with the **ACE-Step + LoRA**, **MusicGen** and **Orchestra GPT** examples the team rendered;
 - read how all **four approaches** work and how they scored.
 
 It is a **static site on GitHub Pages**: no server, no build step, no account and no cost.
@@ -18,7 +18,7 @@ It is a **static site on GitHub Pages**: no server, no build step, no account an
 | **VAE** (ours, 8.05 M parameters) | **Live, in the visitor's browser**, on any upload or demo clip | It is small enough to run on a CPU. Exported to ONNX, it needs no GPU and no server |
 | **ACE-Step 1.5 + LoRA** | The team's 12 examples (4 demo clips × 3 target genres), played from the wheel | About 2 billion parameters: it needs a GPU, which a static site does not have |
 | **MusicGen-Melody** | The team's 12 examples | About 1.5 billion parameters, also GPU-only; its weights are non-commercial (CC BY-NC 4.0) |
-| **Orchestra GPT** (ours) | Explained on Models and Results, no audio | Its pipeline (Demucs, Basic Pitch, FluidSynth) is Python-only, and its test songs are copyrighted |
+| **Orchestra GPT** (ours) | The team's 3 examples (the jazz, metal and pop demo clips → classical), played from the wheel | Its pipeline (Demucs on a GPU, Basic Pitch, FluidSynth) is Python-only; it only writes toward classical, so `config.js` gives it `"targets": ["classical"]` |
 
 ```
 GitHub Pages (static files in site/)
@@ -29,8 +29,9 @@ GitHub Pages (static files in site/)
 │   ├─ VAE (live)    ─► Web Worker: ONNX Runtime Web (WASM)                           │
 │   │                   mel spectrogram ─► encoder.onnx ─► mix style ─► decoder.onnx  │
 │   │                   ─► Griffin-Lim (JavaScript) ─► WAV                            │
-│   └─ ACE-Step / MusicGen (examples) ─► demo/audio/<clip>/<model>_<genre>.mp3        │
-│ Compare: 4 clips × 3 targets × (real clip + 3 models), synced playback              │
+│   └─ ACE-Step / MusicGen / Orchestra GPT (examples)                                 │
+│                    ─► demo/audio/<clip>/<model>_<genre>.mp3                         │
+│ Compare: 4 clips × 3 targets × (real clip + 4 models), synced playback              │
 │ Models · Results · About: static pages                                              │
 └──────────────────────────────────────────────────────────────────────────────────┘
         nothing is uploaded: every computation happens on the visitor's device
@@ -56,7 +57,7 @@ GitHub Pages (static files in site/)
 
 ## One source of truth
 
-`site/js/config.js` holds the genres, colours, strength presets and models. `docs/CONSTITUTION.md` holds the shared vocabulary and the honesty rules for the site:
+`site/js/config.js` holds the genres, colours, strength presets and models. `docs/engineering/CONSTITUTION.md` holds the shared vocabulary and the honesty rules for the site:
 - every number on a page comes from a stored result (`model/README.md`, `orchestra/work/test.json`);
 - the privacy text must stay true.
 
@@ -70,7 +71,7 @@ GitHub Pages (static files in site/)
 - **Continuous integration.** `site-check.yml` runs the check and `node --check` on every pull request.
 - **Deployment.** `pages.yml` publishes `site/` **only when a pull request into `prod` is merged**. It stamps every `?v=dev` with the commit id, so returning visitors never mix new HTML with old cached CSS or JavaScript.
 - **Browser tests.** A headless-Chrome script checked:
-  - the Studio (demo clip, upload, VAE run, the ACE-Step and MusicGen examples, the reference clip);
+  - the Studio (demo clip, upload, VAE run, the ACE-Step, MusicGen and Orchestra GPT examples, the reference clip);
   - every page at 1440 px and 390 px (phone), with no horizontal overflow and 0 console errors.
 - **Accessibility:**
   - keyboard control of the wheel and the model cards;

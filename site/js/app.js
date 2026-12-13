@@ -1,7 +1,8 @@
 /* Mindscape site: routing and the Studio (clip × target × strength × model → takes).
-   The VAE runs live in the browser on any clip. ACE-Step + LoRA and MusicGen play the examples the team rendered
-   (demo clips only): turning the wheel plays that model's example for the chosen genre.
-   Vocabulary and rules: docs/CONSTITUTION.md. Data: js/config.js, demo/manifest.json. */
+   The VAE runs live in the browser on any clip. ACE-Step + LoRA, MusicGen and the Orchestra GPT play the examples
+   the team rendered (demo clips only): turning the wheel plays that model's example for the chosen genre.
+   A model with "targets" in config.js (the Orchestra GPT: classical) has examples toward those genres only.
+   Vocabulary and rules: docs/engineering/CONSTITUTION.md. Data: js/config.js, demo/manifest.json. */
 (function () {
   'use strict';
 
@@ -11,7 +12,7 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const DESKTOP_MQ = window.matchMedia('(min-width: 1100px)'); // must match css/style.css
   const VIEWS = ['studio', 'compare', 'models', 'results', 'about'];
-  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, reference: 0 };
+  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, 'orchestra-gpt': 4, reference: 0 };
   const player = window.MSPlayer;
 
   const genre = (id) => CFG.genres.find((g) => g.id === id);
@@ -20,6 +21,9 @@
   /* A model that runs here (the VAE) vs one that only has the team's pre-rendered examples. */
   const isLive = (id) => method(id).runs.includes('browser');
   const isExamples = (id) => !isLive(id);
+  const targetsOf = (id) => method(id).targets || CFG.genres.map((g) => g.id);
+  /* Demo clips that have this model's examples (all four for ACE-Step and MusicGen). */
+  const sourcesFor = (id) => (state.manifest ? state.manifest.sources.filter((s) => s.outputs && s.outputs[id]) : []);
 
   const state = {
     view: 'studio',
@@ -98,7 +102,15 @@
     wheel = window.MSWheel($('#wheel'), {
       genres: CFG.genres.map((g) => ({ id: g.id, label: g.label })),
       presets: CFG.presets.map((p) => ({ id: p.id, label: p.label })),
-      onGenre: (id) => { state.target = id; syncSelection(); if (isExamples(state.method)) playExample(); },
+      onGenre: (id) => {
+        state.target = id;
+        syncSelection();
+        if (!isExamples(state.method)) return;
+        if (state.clip && id !== state.clip.genre && !targetsOf(state.method).includes(id)) {
+          toast(`${method(state.method).short} only goes to ${targetsOf(state.method).map((g) => genre(g).label).join(', ')}. Turn the wheel there, or pick another model.`, 5000);
+        }
+        playExample();
+      },
       onPreset: (id) => { state.preset = id; syncSelection(); },
       onCenter: () => setAB(state.ab === 'styled' ? 'original' : 'styled'),
     });
@@ -122,7 +134,9 @@
       const ok = window.MSVae.supported();
       return ok.ok ? { cls: 'ok', text: 'In your browser' } : { cls: 'off', text: 'Unavailable here', reason: ok.reason };
     }
-    return { cls: 'ok', text: 'Team examples', reason: 'Rendered by the team on the four demo clips: one example per direction.' };
+    const n = sourcesFor(id).length || 'the';
+    const to = method(id).targets ? ` toward ${method(id).targets.map((g) => genre(g).label).join(', ')}` : ': one example per direction';
+    return { cls: 'ok', text: 'Team examples', reason: `Rendered by the team on ${n} demo clips${to}.` };
   }
 
   function buildMethods() {
@@ -151,16 +165,22 @@
     });
   }
 
-  /* Picking ACE-Step or MusicGen needs a demo clip: their examples exist only for those. */
+  /* Picking an examples model needs a demo clip it has examples for, and a genre it goes to. */
   async function selectMethod(id) {
     state.method = id;
+    if (isExamples(id) && !targetsOf(id).includes(state.target)) state.target = targetsOf(id)[0];
     syncSelection();
-    if (isExamples(id) && state.manifest && (!state.clip || !state.clip.demo)) {
-      const demoId = state.lastDemo || state.manifest.sources[0].id;
-      const g = state.manifest.sources.find((s) => s.id === demoId).genre;
-      if (state.clip) toast(`${method(id).short} only has the team's examples for the demo clips, so the ${genre(g).label.toLowerCase()} demo clip is loaded.`, 6000);
-      await loadDemo(demoId);
+    if (!isExamples(id) || !state.manifest) return;
+    const ok = sourcesFor(id);
+    if (state.clip && state.clip.demo && ok.includes(state.clip.demo)) return;
+    if (!ok.length) return;
+    const pick = ok.find((s) => s.id === state.lastDemo) || ok[0];
+    if (state.clip) {
+      toast(state.clip.demo
+        ? `${method(id).short} has no example for this clip, so the ${genre(pick.genre).label.toLowerCase()} demo clip is loaded.`
+        : `${method(id).short} only has the team's examples for the demo clips, so the ${genre(pick.genre).label.toLowerCase()} demo clip is loaded.`, 6000);
     }
+    await loadDemo(pick.id);
   }
 
   function renderMethods() {
@@ -211,8 +231,12 @@
       const blob = await (await fetch(s.audio)).blob();
       const file = new File([blob], `${s.id}-excerpt.mp3`, { type: 'audio/mpeg' });
       const buffer = await decodeBlob(blob);
-      state.lastDemo = s.id;
+      if (!isExamples(state.method) || sourcesFor(state.method).includes(s)) state.lastDemo = s.id;
       await setClip({ kind: 'demo', name: `${genre(s.genre).label} excerpt`, file, url: s.audio, buffer, demo: s, genre: s.genre });
+      if (isExamples(state.method) && !sourcesFor(state.method).includes(s)) {
+        const others = sourcesFor(state.method).map((x) => genre(x.genre).label.toLowerCase()).join(', ');
+        toast(`${method(state.method).short} has no example for this clip: try the ${others} clip, or the VAE.`, 6000);
+      }
     } catch (e) {
       toast(e.message);
     } finally {
@@ -260,7 +284,8 @@
         if (t !== c.genre && genre(t)) state.takes.push({ key: `reference|${t}`, clipId: c.id, method: 'reference', target: t, preset: null, url, kind: 'reference', ext: 'mp3' });
       });
       if (state.target === c.genre) {
-        state.target = CFG.genres.find((g) => g.id !== c.genre).id;
+        const can = isExamples(state.method) ? targetsOf(state.method) : CFG.genres.map((g) => g.id);
+        state.target = (can.find((g) => g !== c.genre) || CFG.genres.find((g) => g.id !== c.genre).id);
         wheel.setGenre(state.target);
       }
     }
@@ -268,7 +293,7 @@
     $('#clipCard').hidden = false;
     $('#clipName').textContent = c.name;
     $('#clipMeta').textContent = c.kind === 'demo'
-      ? `${mmss(c.duration)} · GTZAN excerpt · the VAE live, plus the team's ACE-Step and MusicGen examples`
+      ? `${mmss(c.duration)} · GTZAN excerpt · the VAE live, plus the team's examples`
       : `${mmss(c.duration)}${c.fullSeconds > c.duration + 0.5 ? ` used of ${mmss(c.fullSeconds)}` : ''} · stays on this device`;
     drawWave();
     $('#detected').hidden = true;
@@ -398,7 +423,7 @@
 
   function setAB(ab) {
     if (ab === 'styled' && !state.current) {
-      toast(isExamples(state.method) ? 'Turn the wheel to another genre to hear the team\'s example.' : 'No styled take for this choice yet: press Transform.');
+      toast(isExamples(state.method) ? `Turn the wheel to ${targetsOf(state.method).length < CFG.genres.length ? targetsOf(state.method).map((g) => genre(g).label).join(', ') : 'another genre'} to hear the team's example.` : 'No styled take for this choice yet: press Transform.');
       return;
     }
     state.ab = ab;
@@ -472,7 +497,7 @@
   }
   function takeMeta(t) {
     if (t.kind === 'reference') return 'a different piece, for comparison';
-    if (t.kind === 'gallery') return t.method === 'vae' ? 'pre-rendered with our VAE' : 'example rendered by the team';
+    if (t.kind === 'gallery') return t.method === 'vae' ? 'pre-rendered with our VAE' : t.method === 'orchestra-gpt' ? 'written by our GPT, played by FluidSynth' : 'example rendered by the team';
     return (t.where || 'live') + (t.seconds ? ` · ${t.seconds.toFixed(1)} s` : '');
   }
 
@@ -480,7 +505,7 @@
     const host = $('#takes');
     host.innerHTML = '';
     if (!state.clip) {
-      host.innerHTML = '<li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step and MusicGen play the team\'s examples.</li>';
+      host.innerHTML = '<li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step, MusicGen and the Orchestra GPT play the team\'s examples.</li>';
       return;
     }
     const order = { live: 0, gallery: 1, reference: 2 };
@@ -528,6 +553,10 @@
     const m = state.method;
     if (isExamples(m)) {
       if (!state.clip) return { label: 'Pick a demo clip', disabled: true, where: `${method(m).short}: the team's examples for the four demo clips.` };
+      if (!targetsOf(m).includes(state.target) && state.target !== state.clip.genre) {
+        return { label: `Turn the wheel to ${targetsOf(m).map((g) => genre(g).label).join(', ')}`, disabled: true, where: `${method(m).short} only writes toward ${targetsOf(m).map((g) => genre(g).label).join(', ')}.` };
+      }
+      if (m === 'orchestra-gpt') return { label: 'Turn the wheel to listen', disabled: true, where: 'Pre-rendered with the team\'s pipeline: Demucs + Basic Pitch hear the melody, the GPT writes the orchestra · strength does not apply' };
       return { label: 'Turn the wheel to listen', disabled: true, where: 'Pre-rendered by the team · one example per direction · strength does not apply' };
     }
     if (!state.clip) return { label: 'Choose a clip', disabled: true, where: 'Upload a clip or pick a demo clip to start.' };

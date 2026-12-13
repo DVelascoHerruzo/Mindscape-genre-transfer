@@ -1,4 +1,4 @@
-# Server-only settings (docs/CONSTITUTION.md §3). Genres, presets and the strength -> parameter
+# Server-only settings (docs/engineering/CONSTITUTION.md §3). Genres, presets and the strength -> parameter
 # mapping live in site/js/config.js, which the server reads too. Override any value without
 # editing this file: MINDSCAPE_PRESETS=/path/to/local.yaml (merged on top), as the Colab notebook does.
 

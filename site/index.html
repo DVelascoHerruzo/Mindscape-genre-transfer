@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mindscape · Genre transfer, four approaches</title>
-  <meta name="description" content="Hear a piece of music in another genre: our own content/style VAE runs in your browser, next to the team's examples from ACE-Step 1.5 + LoRA and MusicGen, and an orchestra GPT trained from scratch. Advanced AI group project on music style transfer.">
+  <meta name="description" content="Hear a piece of music in another genre: our own content/style VAE runs in your browser, next to the team's examples from ACE-Step 1.5 + LoRA, MusicGen and an orchestra GPT trained from scratch. Advanced AI group project on music style transfer.">
   <meta name="theme-color" content="#050706">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='none' stroke='%232ee59d' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%232ee59d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,7 +47,7 @@
               <span class="drop-s">For the VAE · the first 30 s are used · instrumental works best</span>
             </label>
             <input type="file" id="fileInput" accept="audio/*" class="sr">
-            <p class="fine drop-note" id="dropNote" hidden>ACE-Step and MusicGen need a GPU, so the site plays the examples the team rendered with them on the demo clips below. To transform your own clip, <button type="button" class="linkish" id="dropNoteVae">switch to the VAE</button>.</p>
+            <p class="fine drop-note" id="dropNote" hidden>ACE-Step, MusicGen and the Orchestra GPT pipeline need a GPU, so the site plays the examples the team rendered with them on the demo clips below. To transform your own clip, <button type="button" class="linkish" id="dropNoteVae">switch to the VAE</button>.</p>
             <p class="eyebrow eyebrow-sub">Or start from a demo clip</p>
             <div class="demo-chips" id="demoChips" role="radiogroup" aria-label="Demo clips"></div>
           </div>
@@ -131,7 +131,7 @@
 
           <div class="card">
             <p class="eyebrow">4 · Takes</p>
-            <ul class="takes" id="takes"><li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step and MusicGen play the team's examples.</li></ul>
+            <ul class="takes" id="takes"><li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step, MusicGen and the Orchestra GPT play the team's examples.</li></ul>
           </div>
 
           <div class="card" id="mapCard">
@@ -142,22 +142,22 @@
           </div>
         </div>
       </div>
-      <p class="privacy" id="privacy">Nothing you upload leaves this device: the VAE runs in your browser. The ACE-Step + LoRA and MusicGen takes are examples the team rendered on the four demo clips.</p>
+      <p class="privacy" id="privacy">Nothing you upload leaves this device: the VAE runs in your browser. The ACE-Step + LoRA, MusicGen and Orchestra GPT takes are examples the team rendered on the demo clips.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
     <section class="view page" id="view-compare" data-view="compare" aria-labelledby="compareTitle" hidden>
       <header class="page-head">
-        <p class="eyebrow">Gallery · same inputs, three audio models</p>
+        <p class="eyebrow">Gallery · same inputs, four models</p>
         <h1 id="compareTitle">Compare the models side by side</h1>
-        <p class="lede">Four 29-second excerpts, one per genre, each sent to the three other genres by our VAE and by the team's ACE-Step + LoRA and MusicGen runs, next to a real clip of the target genre. Playback keeps its place when you switch, so you hear the same moment.</p>
+        <p class="lede">Four 29-second excerpts, one per genre, each sent to the three other genres by our VAE and by the team's ACE-Step + LoRA and MusicGen runs, and to a classical orchestra by our Orchestra GPT, next to a real clip of the target genre. Playback keeps its place when you switch, so you hear the same moment.</p>
       </header>
       <div class="compare-bar">
         <div class="segmented" role="radiogroup" aria-label="Source clip" id="compareSources"></div>
         <button class="btn btn-ghost" id="compareSourcePlay" type="button" aria-pressed="false">▶ Source</button>
       </div>
       <div class="compare-grid" id="compareGrid"></div>
-      <p class="fine compare-note">One clip per direction, so this is for listening, not for ranking. The real clip is a different piece of the target genre: it shows what the genre sounds like, not what the output should be. The orchestra GPT works on pop songs with a singer, so it is not in this grid (see <a href="#models">Models</a>).</p>
+      <p class="fine compare-note">One clip per direction, so this is for listening, not for ranking. The real clip is a different piece of the target genre: it shows what the genre sounds like, not what the output should be. The Orchestra GPT only writes toward classical (an orchestra), from the clips where it can hear a melody (see <a href="#models">Models</a>).</p>
       <p class="fine" id="compareCredit"></p>
     </section>
 
@@ -166,7 +166,7 @@
       <header class="page-head">
         <p class="eyebrow">Architectures · data · training</p>
         <h1 id="modelsTitle">Four ways to change a genre</h1>
-        <p class="lede">Two models we designed and trained from scratch, one on spectrograms (the VAE) and one on notes (the orchestra GPT), a large diffusion model the team fine-tuned with LoRA, and an autoregressive model conditioned on the melody. The three audio models share four genres: classical, jazz, metal and pop. The orchestra GPT does one direction, pop → classical orchestra.</p>
+        <p class="lede">Two models we designed and trained from scratch, one on spectrograms (the VAE) and one on notes (the orchestra GPT), a large diffusion model the team fine-tuned with LoRA, and an autoregressive model conditioned on the melody. The three audio models share four genres: classical, jazz, metal and pop. The orchestra GPT does one direction: a song with a melody → classical orchestra.</p>
       </header>
 
       <article class="model-article card" id="m-vae">
@@ -244,7 +244,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="model-title">
           <span class="swatch s4" aria-hidden="true"></span>
           <h2>Orchestra GPT <small>ours, trained from scratch on notes</small></h2>
-          <span class="chip chip-static">notebook · audio on request</span>
+          <span class="chip chip-static">team examples</span>
         </div>
         <p>A pop song goes in; a classical orchestra arrangement comes out. There is no dataset of "pop song → orchestra version", but every orchestral score contains its own tune and chords. So we take the tune and chords out of real scores and train a small GPT to write the orchestra back (self-supervised). For a song, pretrained tools read the singer, the chords and the band, simple rules place the flute, strings and harp, and the GPT writes the rest of the orchestra.</p>
         <pre class="diagram" aria-label="Diagram of the orchestra pipeline">song ─► Demucs (singer | band) ─► Basic Pitch (notes) ─► librosa (beats, one chord per bar)
@@ -256,6 +256,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <div><dt>Data</dt><dd>986 orchestral pieces kept from 4,796 classical MIDI files (drengskapur/midi-classical-music, MIT)</dd></div>
           <div><dt>Splits</dt><dd>888 / 49 / 49 pieces → 61,158 / 2,751 / 3,728 two-bar examples</dd></div>
           <div><dt>Training</dt><dd>about 80 minutes on a laptop (Apple M3); still improving when stopped</dd></div>
+          <div><dt>On this site</dt><dd>the jazz, metal and pop demo clips → classical, in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a></dd></div>
         </dl>
         <h3>Model choice and training</h3>
         <ul class="ticks">
@@ -263,7 +264,9 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <li><b>Tune first, then memory.</b> Training both at once made the model copy its memory: it kept 0.28 of the tune with the right tune and 0.21 with a wrong one. Tune first, then memory: 0.96 vs 0.22, so it really follows the tune.</li>
           <li><b>By ear</b>: one lead instrument, hold repeated notes, take the loudest voice (31 big leaps became 1), and a flute instead of an oboe (82% of the oboe's energy sits at 1–2 kHz, against 8% for the flute).</li>
         </ul>
-        <p class="fine">It needs one clear singer, misses 15–20% of the sung notes, knows only major and minor chords on a 4/4 grid, and remembers about 2 bars. The pop songs it was tested on are copyrighted, so their orchestra versions are not published here. Source: <a data-repo="orchestra/README.md">orchestra/</a>, <a data-repo="orchestra/music_to_orchestra.ipynb">the notebook</a> and <a data-repo="orchestra/LIMITATIONS.md">LIMITATIONS.md</a>.</p>
+        <h3>The examples on this site</h3>
+        <p>For the site we rebuilt the model from the code in <code>orchestra/</code> (<code>orchestra data</code>, <code>orchestra train</code>; 3 min 20 s on an RTX 3080) and ran the unchanged pipeline on the demo clips with <code>scripts/build_orchestra_demo.py</code>. The rebuild picked the same size (big) and scored close to the original on the same test: tune kept 0.97 (original 0.95), chord fit 0.75 (0.75), silence 0.13 (0.13), test loss 1.03 (0.98). The classical clip is skipped because it is already classical. The jazz clip has no singer, so the GPT follows its lead instrument, which it hears less well (21 melody notes, against 66 in the pop clip).</p>
+        <p class="fine">It needs one clear singer, misses 15–20% of the sung notes, knows only major and minor chords on a 4/4 grid, and remembers about 2 bars. The pop songs it was first tested on are copyrighted, so their orchestra versions are not published here. Source: <a data-repo="orchestra/README.md">orchestra/</a>, <a data-repo="orchestra/music_to_orchestra.ipynb">the notebook</a> and <a data-repo="orchestra/LIMITATIONS.md">LIMITATIONS.md</a>.</p>
       </article>
     </section>
 
@@ -313,7 +316,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <ul class="ticks">
           <li><b>The VAE</b> closes most of the gap between doing nothing and the references on held-out pieces, but its data is synthetic and its vocoder is Griffin-Lim, so it is weaker on real recordings such as the demo clips.</li>
           <li><b>The orchestra GPT</b> writes orchestra parts that look like real composers' on unseen scores while keeping the tune; on songs it depends on how well the singer is transcribed.</li>
-          <li><b>ACE-Step + LoRA and MusicGen</b> are large pretrained models: they sound like real recordings, but they need a GPU. Their scores are in the team's notebooks; here you can listen to their examples in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a>.</li>
+          <li><b>ACE-Step + LoRA and MusicGen</b> are large pretrained models: they sound like real recordings, but they need a GPU. Their scores are in the team's notebooks; here you can listen to their examples in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a>, next to the Orchestra GPT's.</li>
           <li>Each gallery direction has one clip and nobody has listened blind yet: a listening test is the next step.</li>
         </ul>
       </div>
@@ -332,7 +335,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="table-wrap"><table>
           <thead><tr><th>Brief</th><th>Our answer</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Literature review: techniques, architectures, tools</th><td><a data-repo="docs/LITERATURE_REVIEW.md">Literature review</a> (84 references), summary below</td></tr>
+            <tr><th scope="row">Literature review: techniques, architectures, tools</th><td><a data-repo="docs/literature/LITERATURE_REVIEW.md">Literature review</a> (84 references), summary below</td></tr>
             <tr><th scope="row">Collect and preprocess a diverse MIDI/audio dataset</th><td>MusicNet, Kaggle pop MIDI, metal-midi and Lakh jazz MIDI for the VAE; GTZAN audio for ACE-Step + LoRA; 986 orchestral MIDI pieces for the orchestra GPT (<a href="#models">Models</a>)</td></tr>
             <tr><th scope="row">Explore, choose and train architectures; tune hyperparameters</th><td>VAE trained from scratch (β, pair rate, steps); orchestra GPT trained from scratch (size by successive halving, training order); ACE-Step fine-tuned with LoRA; MusicGen as a melody-conditioned comparison</td></tr>
             <tr><th scope="row">Extract style embeddings</th><td>The VAE's style encoder <i>z</i><sub>s</sub> (genre centroids and real-piece examples, shown in the Studio's style map); the orchestra GPT learns the orchestral style from scores, given tune and chords</td></tr>
@@ -352,12 +355,12 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
             <li><b>Per-genre autoencoders mainly change timbre</b>; a mel-spectrogram model plus a vocoder is the cheap way to build one.</li>
             <li><b>No benchmark exists</b> for audio genre transfer, so evaluate with a trade-off, not one number.</li>
           </ul>
-          <p class="fine">From the <a data-repo="docs/LIT_REVIEW_SUMMARY.md">review summary</a>.</p>
+          <p class="fine">From the <a data-repo="docs/literature/LIT_REVIEW_SUMMARY.md">review summary</a>.</p>
         </div>
         <div class="card">
           <h2>Ethics, data and licences</h2>
           <ul class="ticks">
-            <li><b>Privacy.</b> The VAE runs on your device and nothing is uploaded. The ACE-Step and MusicGen takes are files the team rendered beforehand.</li>
+            <li><b>Privacy.</b> The VAE runs on your device and nothing is uploaded. The ACE-Step, MusicGen and Orchestra GPT takes are files the team rendered beforehand.</li>
             <li><b>Gallery audio</b> comes from the GTZAN genre collection (Tzanetakis &amp; Cook, 2002), used for non-commercial teaching and research; rights stay with the rights holders. We take clips down on request.</li>
             <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published. The orchestra GPT's test songs are copyrighted too, so their orchestra versions stay out of the site and the repository.</li>
             <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · Demucs MIT · Basic Pitch Apache-2.0 · classical MIDI dataset MIT.</li>
