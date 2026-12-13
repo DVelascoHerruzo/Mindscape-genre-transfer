@@ -76,7 +76,7 @@ Evaluation ─────────────── model/README.md (VAE) �
                            └──► REPORT.md · the team's written document · the presentation · the site's Results page
 ```
 
-- **One set of names.** The genres, strength presets and models are defined once, in `site/js/config.js`. The site, the checks and the experiment server all read that file.
+- **One set of names.** The genres, strength presets and models are defined once, in `site/js/config.js`. The site, the checks and the model server all read that file.
 - **One gallery.** `site/demo/manifest.json` lists every example: 4 demo clips, each sent to the other genres by each model, plus a real clip per genre. `scripts/build_demo.py` (VAE, ACE-Step, MusicGen) and `scripts/build_orchestra_demo.py` (Orchestra GPT) build it.
 - **One source for the numbers.** The site, the report and the deck quote only the team's own results.
 
@@ -121,6 +121,7 @@ It keeps 95% of the tune and writes like the real composers, where the rule is t
 - **A static site on GitHub Pages**: no server, no cost, always online. It is published when a pull request into the `prod` branch is merged, after automatic checks.
 - **The VAE runs in the browser.** It is exported to ONNX and runs in a Web Worker with ONNX Runtime Web. Its signal processing (mel spectrogram, Griffin-Lim) is ported to JavaScript and checked against PyTorch. A 30 s clip takes about 12 s, and **nothing is uploaded**.
 - **The other three play the team's examples.** They need a GPU, which a static site does not have. Choosing one turns the wheel into a player: each genre plays that model's example on the demo clip, next to a real clip of the genre.
+- **The Mindscape app runs all four for real.** On Windows with an NVIDIA GPU, `Mindscape - Install.bat` (once) and `Mindscape - Start.bat` start the model server, which also serves the site at `localhost:8000`. Every model then runs on the visitor's own GPU, on any clip. The VAE runs from its checkpoint, `best.pt`, which the site now publishes. The site can also be installed as an app that runs the VAE offline. See [`app/README.md`](../app/README.md).
 - **Pages:** Studio (try it), Compare (every example side by side), Models (how each works), Results (the numbers above), About (brief, ethics, credits).
 
 Details: [`team-document/05_WEB_ARCHITECTURE.md`](team-document/05_WEB_ARCHITECTURE.md) and [`team-document/06_DEPLOYMENT_STRATEGY.md`](team-document/06_DEPLOYMENT_STRATEGY.md).
@@ -134,7 +135,7 @@ Details: [`team-document/05_WEB_ARCHITECTURE.md`](team-document/05_WEB_ARCHITECT
 | ACE-Step + LoRA and MusicGen | the team's notebooks (*links to complete*); their renders in `site/demo/audio/` |
 | The website | [`site/`](../site/) · [`site/README.md`](../site/README.md) |
 | Build and check scripts | [`scripts/`](../scripts/) |
-| The team's GPU experiment server (not used by the site) | [`server/`](../server/) |
+| The Mindscape app: installer, launcher, and the model server it runs | [`app/`](../app/), [`server/`](../server/) |
 | Documents | [`docs/README.md`](README.md) |
 
 ## 10. Ethics, limits and lessons

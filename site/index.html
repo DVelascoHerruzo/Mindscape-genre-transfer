@@ -6,6 +6,10 @@
   <title>Mindscape · Genre transfer, four approaches</title>
   <meta name="description" content="Hear a piece of music in another genre: our own content/style VAE runs in your browser, next to the team's examples from ACE-Step 1.5 + LoRA, MusicGen and an orchestra GPT trained from scratch. Advanced AI group project on music style transfer.">
   <meta name="theme-color" content="#050706">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mindscape">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='none' stroke='%232ee59d' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%232ee59d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,7 +34,41 @@
       <a href="#results" data-nav="results">Results</a>
       <a href="#about" data-nav="about">About</a>
     </nav>
+    <div class="top-actions">
+      <button class="app-btn" id="appBtn" type="button" aria-haspopup="dialog">
+        <span class="app-dot" id="appDot" aria-hidden="true"></span><span id="appBtnLabel">Get the app</span>
+      </button>
+    </div>
   </header>
+
+  <dialog class="dialog app-dialog" id="appDialog" aria-labelledby="appTitle">
+    <form method="dialog">
+      <div class="app-head">
+        <h2 id="appTitle">The Mindscape app</h2>
+        <button class="icon-btn" value="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <section class="app-opt">
+        <h3><span class="app-n">1</span>Install the site</h3>
+        <p class="dialog-sub">Mindscape opens in its own window, and once the VAE has run, it works offline on your own clips. Nothing else to download.</p>
+        <div class="app-row"><button type="button" class="btn" id="installBtn">Install Mindscape</button><span class="fine" id="installNote"></span></div>
+      </section>
+      <section class="app-opt">
+        <h3><span class="app-n">2</span>Run the real models on your GPU</h3>
+        <p class="dialog-sub">The Mindscape app runs every model on your own NVIDIA GPU, on any clip you upload: the VAE from its checkpoint (<a href="models/vae/best.pt" download>best.pt</a>), ACE-Step 1.5, MusicGen-Melody and the Orchestra GPT. Your clip only goes to your own computer.</p>
+        <ol class="app-steps">
+          <li><a id="appZip" href="#">Download Mindscape</a> and unzip it.</li>
+          <li>Double-click <code>Mindscape - Install.bat</code>, once. It downloads the models: about 25 GB and 20–40 minutes.</li>
+          <li>Double-click <code>Mindscape - Start.bat</code>. Mindscape opens with the models on your GPU.</li>
+        </ol>
+        <p class="fine">Windows 10 or 11 with an NVIDIA GPU of 8 GB or more (tested on an RTX 3080, 10 GB). Mac and Linux: see <a data-repo="app/README.md">app/README.md</a>. ACE-Step runs the base model until the team's LoRA adapters are added.</p>
+        <div class="app-status" id="appStatus" aria-live="polite"></div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="appForget" hidden>Disconnect</button>
+          <button type="button" class="btn btn-primary" id="appConnect">Connect to the app</button>
+        </div>
+      </section>
+    </form>
+  </dialog>
 
   <main id="main">
     <!-- ============================== STUDIO ============================== -->
@@ -44,10 +82,10 @@
             <label class="drop" for="fileInput">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
               <span class="drop-t">Drop an MP3 or WAV, or <u>browse</u></span>
-              <span class="drop-s">For the VAE · the first 30 s are used · instrumental works best</span>
+              <span class="drop-s">The first 30 s are used · instrumental works best for the VAE</span>
             </label>
             <input type="file" id="fileInput" accept="audio/*" class="sr">
-            <p class="fine drop-note" id="dropNote" hidden>ACE-Step, MusicGen and the Orchestra GPT pipeline need a GPU, so the site plays the examples the team rendered with them on the demo clips below. To transform your own clip, <button type="button" class="linkish" id="dropNoteVae">switch to the VAE</button>.</p>
+            <p class="fine drop-note" id="dropNote" hidden>ACE-Step, MusicGen and the Orchestra GPT pipeline need a GPU, so the site plays the examples the team rendered with them on the demo clips below. To transform your own clip, <button type="button" class="linkish" id="dropNoteVae">switch to the VAE</button>, or <button type="button" class="linkish" id="dropNoteApp">get the app</button> to run them on your GPU.</p>
             <p class="eyebrow eyebrow-sub">Or start from a demo clip</p>
             <div class="demo-chips" id="demoChips" role="radiogroup" aria-label="Demo clips"></div>
           </div>
@@ -111,18 +149,27 @@
             <p class="eyebrow">3 · Model</p>
             <div class="methods" id="methods" role="radiogroup" aria-label="Model"></div>
             <div class="method-opts" id="optsVae">
-              <label class="field"><span>Target style</span>
+              <label class="field" id="vaeWhereField" hidden><span>Run on</span>
+                <select id="vaeWhere">
+                  <option value="browser">This browser (ONNX, Griffin-Lim)</option>
+                  <option value="gpu">Your GPU (PyTorch, best.pt)</option>
+                </select>
+              </label>
+              <label class="field vae-browser-only"><span>Target style</span>
                 <select id="vaeStyle">
                   <option value="typical">One real piece (the genre's most typical)</option>
                   <option value="average">Genre average</option>
                 </select>
               </label>
-              <label class="field"><span>Vocoder</span>
+              <label class="field vae-browser-only"><span>Vocoder</span>
                 <select id="vaeQuality">
                   <option value="64">Griffin-Lim, 64 iterations (as evaluated)</option>
                   <option value="24">Griffin-Lim, 24 iterations (faster preview)</option>
                 </select>
               </label>
+            </div>
+            <div class="method-opts" id="optsGpu" hidden>
+              <p class="fine" id="optsGpuText"></p>
             </div>
             <div class="method-opts" id="optsExamples" hidden>
               <p class="fine">Turn the outer ring: each genre plays the example the team rendered with this model, and the clip's own genre plays the original. One example per direction, so the strength ring does not apply. The takes list also has a real clip of the target genre to compare with.</p>
@@ -142,7 +189,7 @@
           </div>
         </div>
       </div>
-      <p class="privacy" id="privacy">Nothing you upload leaves this device: the VAE runs in your browser. The ACE-Step + LoRA, MusicGen and Orchestra GPT takes are examples the team rendered on the demo clips.</p>
+      <p class="privacy" id="privacy">Nothing you upload leaves this device: the VAE runs in your browser. The ACE-Step + LoRA, MusicGen and Orchestra GPT takes are examples the team rendered on the demo clips, unless the Mindscape app runs them on your own GPU.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
@@ -188,6 +235,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <div><dt>Paired training</dt><dd>half the examples are the same notes re-played on another genre's instruments</dd></div>
           <div><dt>Vocoder</dt><dd>Griffin-Lim, in the browser (the Python code can also use BigVGAN v2)</dd></div>
           <div><dt>In the browser</dt><dd>ONNX encoder + decoder, mel and Griffin-Lim ported to JavaScript and checked against PyTorch (mel error &lt; 10<sup>−3</sup>)</dd></div>
+          <div><dt>Checkpoint</dt><dd><a href="models/vae/best.pt" download>best.pt</a> (PyTorch, 32 MB): the same weights as the ONNX files; the Mindscape app runs it on your GPU</dd></div>
         </dl>
         <h3>Data and preprocessing</h3>
         <div class="table-wrap"><table>
@@ -256,7 +304,8 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <div><dt>Data</dt><dd>986 orchestral pieces kept from 4,796 classical MIDI files (drengskapur/midi-classical-music, MIT)</dd></div>
           <div><dt>Splits</dt><dd>888 / 49 / 49 pieces → 61,158 / 2,751 / 3,728 two-bar examples</dd></div>
           <div><dt>Training</dt><dd>about 80 minutes on a laptop (Apple M3); still improving when stopped</dd></div>
-          <div><dt>On this site</dt><dd>the jazz, metal and pop demo clips → classical, in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a></dd></div>
+          <div><dt>On this site</dt><dd>the jazz, metal and pop demo clips → classical, in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a>; any clip in the Mindscape app</dd></div>
+          <div><dt>Checkpoint</dt><dd><a href="models/orchestra/model.pt" download>model.pt</a> (14 MB): our rebuild with the code in <code>orchestra/</code>, used by the Mindscape app</dd></div>
         </dl>
         <h3>Model choice and training</h3>
         <ul class="ticks">
@@ -360,7 +409,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="card">
           <h2>Ethics, data and licences</h2>
           <ul class="ticks">
-            <li><b>Privacy.</b> The VAE runs on your device and nothing is uploaded. The ACE-Step, MusicGen and Orchestra GPT takes are files the team rendered beforehand.</li>
+            <li><b>Privacy.</b> The VAE runs on your device and nothing is uploaded. The ACE-Step, MusicGen and Orchestra GPT takes are files the team rendered beforehand, or, with the Mindscape app, renders made on your own computer (its server only listens to this computer).</li>
             <li><b>Gallery audio</b> comes from the GTZAN genre collection (Tzanetakis &amp; Cook, 2002), used for non-commercial teaching and research; rights stay with the rights holders. We take clips down on request.</li>
             <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published. The orchestra GPT's test songs are copyrighted too, so their orchestra versions stay out of the site and the repository.</li>
             <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · Demucs MIT · Basic Pitch Apache-2.0 · classical MIDI dataset MIT.</li>
@@ -394,6 +443,8 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
   <script src="js/wheel.js?v=dev"></script>
   <script src="js/charts.js?v=dev"></script>
   <script src="js/wav.js?v=dev"></script>
+  <script src="js/local.js?v=dev"></script>
+  <script src="js/app-install.js?v=dev"></script>
   <script src="js/vae/vae.js?v=dev"></script>
   <script src="js/views.js?v=dev"></script>
   <script src="js/app.js?v=dev"></script>

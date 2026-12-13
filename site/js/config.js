@@ -57,7 +57,7 @@ window.MS_CONFIG = {
       "short": "Orchestra GPT",
       "kind": "model",
       "tagline": "Our GPT writes an orchestra around the melody · goes to Classical",
-      "runs": ["gallery"],
+      "runs": ["server", "gallery"],
       "targets": ["classical"],
       "needs": "a clear melody (the singer, or the lead instrument)",
       "params": {}

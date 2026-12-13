@@ -591,10 +591,10 @@ Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.js
 Full write-up: [`team-document/05_WEB_ARCHITECTURE.md`](team-document/05_WEB_ARCHITECTURE.md); deployment: [`team-document/06_DEPLOYMENT_STRATEGY.md`](team-document/06_DEPLOYMENT_STRATEGY.md).
 
 ```
-GitHub Pages (static site/)                                   Team tools (not used by the site)
+GitHub Pages (static site/)                                   The Mindscape app and team tools
 ┌──────────────────────────────────────────────────────┐      ┌──────────────────────────────────────┐
-│ Upload or demo clip → decode in the browser            │      │ server/: FastAPI GPU server          │
-│  ├─ VAE (live): ONNX encoder/decoder + mel +            │      │   (vae · musicgen · ace-step)        │
+│ Upload or demo clip → decode in the browser            │      │ server/: FastAPI GPU server, the     │
+│  ├─ VAE (live): ONNX encoder/decoder + mel +            │      │   app: localhost:8000 (all 4 models) │
 │  │   Griffin-Lim in a Web Worker → any clip             │      │ team notebooks: ACE-Step + LoRA,     │
 │  ├─ ACE-Step + LoRA, MusicGen: the team's renders       │      │   MusicGen renders                   │
 │  │   (4 demo clips × 3 targets), played from the wheel  │      │ orchestra/: Python package + notebook│
@@ -614,7 +614,8 @@ GitHub Pages (static site/)                                   Team tools (not us
 | `model/vae/` | Data preparation, the VAE, training, evaluation, judges, transfer and ONNX export (§3–§8) |
 | `model/tests/` | 91 unit tests (data, audio, networks, training, transfer, vocoder) |
 | `orchestra/` | The orchestra GPT: data, training, evaluation, song → orchestra, tests and the notebook (§4.5) |
-| `server/` | The team's GPU experiment server: FastAPI, backends (`vae`, `musicgen`, `acestep`, `mock`), presets, Colab notebook, `start_local.ps1` |
+| `server/` | The model server, the Mindscape app's engine: FastAPI, backends (`vae`, `musicgen`, `acestep`, `orchestra`, `mock`), presets, Colab notebook |
+| `app/`, `Mindscape - *.bat` | The Mindscape app on Windows: install once, start; it serves the site at http://localhost:8000/ with every model on the visitor's GPU |
 | `scripts/` | `build_demo.py` (gallery and metrics), `check_site.py` (consistency checks), `parity/` (JS vs PyTorch) |
 | `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, wheel, player) |
 | `docs/` | This report, the project overview, `team-document/` (sections for the team's written document), `literature/`, `planning/` (history) and `engineering/` (the constitution and the AI-assistant guide); map in `docs/README.md` |
@@ -635,7 +636,7 @@ GitHub Pages (static site/)                                   Team tools (not us
 | **Copyright in training data** | The pop, metal and jazz MIDI files are arrangements of copyrighted songs; GTZAN contains commercial recordings | MIDI used for training only, never published, not even as renders. 8 GTZAN excerpts published for non-commercial teaching and research, with credit and takedown on request. A licence log (§3.5) | A model trained on copyrighted material is itself a legal grey zone; the project stays non-commercial |
 | **Imitation and consent** | Style transfer can imitate a specific artist | Targets are broad genres, not artists; no voice models; captions are genre descriptions; the orchestra GPT learnt from public-domain composers | A deployed product with free-text prompts would need a filter and an opt-out list |
 | **Misattribution and misinformation** | A "cover" can be passed off as an original performance | Downloads are named with the method and genre (`…_mindscape-<method>-<genre>.wav`); the site and repository document how every output was made | No audio watermark yet (e.g. AudioSeal); listed as future work |
-| **Privacy** | Users upload their own audio | The VAE runs on the device and nothing is uploaded; the site's ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files. The team's experiment server deletes temporary files after each job and listens on localhost unless deliberately exposed | A live server deployment would need a clear notice and deletion after each job |
+| **Privacy** | Users upload their own audio | The VAE runs on the device and nothing is uploaded; the site's ACE-Step, MusicGen and Orchestra GPT takes are pre-rendered files. The Mindscape app runs the GPU models on the visitor's own computer: it listens on 127.0.0.1 only, the Studio says where a clip goes before Transform, and temporary files are deleted after each job | A live server deployment would need a clear notice and deletion after each job |
 | **Bias and representation** | Four Western genres; synthetic training audio; Western classical scores for the orchestra GPT; a Western-centric CLAP judge | Stated wherever results appear; judges validated on real clips (CLAP 7/8; VAE classifier 2/8, shown as such) | Results say little about other musical traditions. Genre labels are stereotypes ("metal = distortion") that the models reinforce |
 | **Licences of the models** | MusicGen weights are CC BY-NC 4.0; BigVGAN was trained partly on MusicNet recordings | Licences shown on the site; MusicGen kept to non-commercial use; BigVGAN's training data disclosed | Any commercial use would need different weights |
 | **Honest evaluation** | Many runs and small validation sets invite over-claiming | Rules fixed before scoring; test split scored once; post hoc findings labelled; failures reported (toward classical, out of metal) | No blind listening test yet |
@@ -683,7 +684,7 @@ We built genre transfer four ways and measured the two we trained from scratch a
 
 | Member | Role | Main contributions |
 |---|---|---|
-| David | Website | The static site, the VAE in the browser, the example player, the experiment server, deployment |
+| David | Website | The static site, the VAE in the browser, the example player, the Mindscape app (GPU server and launchers), deployment |
 | William | Orchestra GPT | Data, model selection, training, evaluation and song pipeline of the orchestra GPT (§4.5) |
 | *(to complete)* | | |
 
@@ -776,6 +777,7 @@ python scripts/build_demo.py --ace-step <folder> --musicgen <folder>
 # The site, locally
 cd site && python -m http.server 8000
 
-# All models on a local NVIDIA GPU (Windows; see server/README.md)
-powershell -ExecutionPolicy Bypass -File server\start_local.ps1
+# All four models on a local NVIDIA GPU: the Mindscape app (Windows; see app/README.md)
+powershell -ExecutionPolicy Bypass -File app\install.ps1    # once
+powershell -ExecutionPolicy Bypass -File app\start.ps1      # then open http://localhost:8000/
 ```

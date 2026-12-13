@@ -26,6 +26,8 @@ class VAEBackend(Backend):
         from vae.transfer import Bundle, pick_device
 
         checkpoint = Path(os.environ.get("MINDSCAPE_VAE_CKPT") or ROOT / self.settings.get("checkpoint", "model/runs/demo/best.pt"))
+        if not checkpoint.exists() and not os.environ.get("MINDSCAPE_VAE_CKPT"):
+            checkpoint = ROOT / "site/models/vae/best.pt"  # the copy the site publishes (same weights as the ONNX files)
         if not checkpoint.exists():
             self.reason = f"checkpoint not found ({checkpoint}); the website runs the VAE in the browser anyway"
             return

@@ -37,6 +37,6 @@ These stay next to their code:
 | Orchestra GPT | [`orchestra/README.md`](../orchestra/README.md), [`orchestra/LIMITATIONS.md`](../orchestra/LIMITATIONS.md), [`music_to_orchestra.ipynb`](../orchestra/music_to_orchestra.ipynb) |
 | ACE-Step + LoRA, MusicGen | the team's notebooks (links in [`team-document/10_CODE_AND_NOTEBOOKS.md`](team-document/10_CODE_AND_NOTEBOOKS.md), *to complete*) |
 | Website | [`site/README.md`](../site/README.md) |
-| Experiment server | [`server/README.md`](../server/README.md) |
+| The Mindscape app (the site + all four models on your GPU) | [`app/README.md`](../app/README.md), [`server/README.md`](../server/README.md) |
 
 **Planning documents are history.** `planning/` and the literature review were written in November 2026, before the models existed (for example, they plan classical ↔ rock). They are kept unchanged. What was actually built is described in the overview and the report.

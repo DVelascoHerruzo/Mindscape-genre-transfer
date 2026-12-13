@@ -108,6 +108,18 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.015em; color: var(--text); }
 }
 .nav a:hover { color: var(--text); }
 .nav a[aria-current="page"] { background: var(--surface-3); color: var(--text); }
+.top-actions { justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.app-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 10px;
+  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text);
+  font: 500 13px/1.2 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.app-btn:hover { background: var(--surface-3); }
+.app-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.app-dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(46, 229, 157, 0.18); }
+.app-dot.wait { background: var(--warn); animation: pulse 1.4s ease-in-out infinite; }
+.app-dot.err { background: var(--err); }
 
 @keyframes pulse { 50% { opacity: 0.35; } }
 
@@ -538,8 +550,42 @@ table.heat td { padding: 10px 4px; border: 0; border-radius: 6px; text-align: ce
 .viz-tip.is-on { opacity: 1; }
 
 /* =====================================================================
-   Toast, tab bar
+   Dialog (the Mindscape app), toast, tab bar
    ===================================================================== */
+.dialog {
+  width: min(92vw, 560px); max-height: min(90dvh, 820px); padding: 0; border-radius: var(--radius);
+  background: var(--surface-solid); color: var(--text);
+  border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.dialog form { display: grid; gap: 14px; padding: 22px; }
+.dialog h2 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+.dialog h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; }
+.dialog-sub { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.dialog-sub a, .dialog .fine a { color: var(--text); }
+.dialog .fine { margin: 0; }
+.dialog code { font: 500 12.5px/1.4 var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--surface-3); color: var(--text); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.app-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app-opt { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.app-n {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--surface-3); font: 600 12px/1 var(--mono);
+}
+.app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.app-steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.app-steps a { color: var(--text); font-weight: 600; }
+.app-status:empty { display: none; }
+.app-status { padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); font-size: 13px; color: var(--text-2); }
+.app-status p { margin: 0; line-height: 1.5; }
+.app-err { color: var(--err); }
+.app-models { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.app-m { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.app-m-name { font-weight: 600; color: var(--text); white-space: nowrap; }
+.app-m-state { color: var(--text-3); text-align: right; }
+.app-m.ready .app-m-state { color: var(--ok); }
+.app-m.loading .app-m-state { color: var(--warn); }
+
 .toast {
   position: fixed; left: 50%; bottom: 24px; z-index: 80;
   width: max-content; max-width: min(92vw, 520px);
@@ -557,6 +603,9 @@ table.heat td { padding: 10px 4px; border: 0; border-radius: 6px; text-align: ce
    ===================================================================== */
 @media (max-width: 1099px) {
   .brand-sub { display: none; }
+}
+@media (max-width: 420px) {
+  .app-btn { padding: 6px 10px; font-size: 12.5px; }
 }
 
 /* Phone: tab bar at the bottom, compact top bar. */
