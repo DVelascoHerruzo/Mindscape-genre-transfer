@@ -1,5 +1,5 @@
-# Mindscape model server (server/app.py). On Colab with ACE-Step, install these into ACE-Step's
-# environment (see colab/Mindscape_model_server.ipynb). torch/torchaudio: use the build for your GPU.
+# Mindscape model server (server/app.py). Install these into ACE-Step's environment (app/install.ps1 does).
+# torch/torchaudio: use the build for your GPU.
 fastapi>=0.110
 uvicorn[standard]>=0.27
 python-multipart>=0.0.9

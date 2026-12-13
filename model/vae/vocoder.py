@@ -1,6 +1,6 @@
 """Mel -> audio. BigVGAN v2 (NVIDIA, MIT) if downloaded, otherwise Griffin-Lim.
 
-    python -m vae.vocoder --download        # 489 MB, into data/models/
+    python -m vae.vocoder --download        # 489 MB, into data/models/ (or MINDSCAPE_BIGVGAN, a folder)
 
 BigVGAN was trained on a large mix of speech, sound and music that includes MusicNet
 recordings, so say so when presenting results made with it.
@@ -13,6 +13,8 @@ import functools
 import warnings
 import hashlib
 import json
+import os
+from pathlib import Path
 
 import torch
 
@@ -25,7 +27,9 @@ FILES = {
     "config.json": "65b7f487bfaf15256056a75f6667ef5f640214c981922a111927873705ea4ddb",
     "bigvgan_generator.pt": "d9fe7ec6bd0b44ed9d66973d5012d8181c1570b01e5c72df51973e241dccd357",
 }
-MODEL_DIR = DATA_DIR / "models" / "bigvgan_v2_44khz_128band_512x"
+# MINDSCAPE_BIGVGAN: a folder holding the two FILES elsewhere (the Mindscape app keeps it outside the repository).
+MODEL_DIR = Path(os.environ["MINDSCAPE_BIGVGAN"]) if os.environ.get("MINDSCAPE_BIGVGAN") else \
+    DATA_DIR / "models" / "bigvgan_v2_44khz_128band_512x"
 CHOICES = ("auto", "bigvgan", "griffin-lim")
 
 

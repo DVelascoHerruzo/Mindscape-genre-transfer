@@ -63,9 +63,6 @@ Every setting in `TrainConfig` is a flag, e.g. `--beta 0.05 --content-dim 16`.
 `--beta 0 --gamma 0` gives the plain autoencoder; `--pair 0` gives v1 (reconstruction only).
 `python -m vae.train --add-examples runs/X/best.pt` adds example styles to an older checkpoint.
 
-To hear inputs and outputs side by side: `python runs/listen/make_listen.py`, then open
-`runs/listen/index.html`.
-
 Tune on the validation split. The four-genre runs were scored on `--split test` once, on 2026-12-10; the two-genre runs never were.
 
 ### Export for the website
@@ -86,7 +83,7 @@ python -m vae.export_web --checkpoint runs/demo/best.pt --out ../site/models/vae
 ```
 
 `runs/demo/best.pt` is the four-genre checkpoint the site and the model server use (not in git; the
-server and the Colab notebook expect it there). If a download unpacked it into a folder, zip that
+server uses it if present, else the published copy `site/models/vae/best.pt`). If a download unpacked it into a folder, zip that
 folder back: a torch checkpoint is a zip of `best/data.pkl`, `best/data/…`. The notebook does this
 for you. `scripts/parity/vae_parity.py` then checks the JavaScript mel, transfer and vocoder
 against this package. On a 29 s clip, the mel error was 7e-4 and the transfer error 4e-5.

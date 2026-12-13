@@ -1,11 +1,11 @@
 # Server-only settings (docs/engineering/CONSTITUTION.md §3). Genres, presets and the strength -> parameter
 # mapping live in site/js/config.js, which the server reads too. Override any value without
-# editing this file: MINDSCAPE_PRESETS=/path/to/local.yaml (merged on top), as the Colab notebook does.
+# editing this file: MINDSCAPE_PRESETS=/path/to/local.yaml (merged on top), as app/start.ps1 does on small GPUs.
 
 seconds: 30            # audio sent to each model (uploads are cut to config.js limits.max_seconds)
 
 # The text that describes each target genre (ACE-Step's Cover caption, MusicGen's text prompt) lives in
-# site/js/config.js "captions", because the site sends the same captions to the Hugging Face Spaces.
+# site/js/config.js "captions", so the site and the server use the same captions.
 # To try other captions on the server only, add a "captions:" map here (or in MINDSCAPE_PRESETS).
 
 vae:
@@ -31,7 +31,7 @@ ace-step-lora:
   # turbo 8 steps, no LoRA (mean chroma vs source / mean CLAP P(target)):
   #   0.2 → 0.28 / 0.40   0.3 → ~0.37 / ~0.25   0.4 → 0.61 / 0.21   0.5 → 0.78 / 0.20
   # (team's LoRA gallery: 0.48 / 0.19). The turbo schedule snaps the value to its timesteps, so 0.5
-  # and 0.6 give the same output, as do 0.7 and 0.8. Not available on the Hugging Face Space.
+  # and 0.6 give the same output, as do 0.7 and 0.8.
   cover_noise_strength: {subtle: 0.4, balanced: 0.3, bold: 0.2}
   lora:
     scale: 1.0                          # 0..1

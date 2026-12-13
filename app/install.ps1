@@ -4,26 +4,28 @@ Run it once: double-click "Mindscape - Install.bat" in the repository folder, or
 
   powershell -ExecutionPolicy Bypass -File app\install.ps1
 
-Everything goes into %LOCALAPPDATA%\Mindscape (about 25 GB), never into this folder:
+Everything goes into %LOCALAPPDATA%\Mindscape (about 30 GB), never into this folder:
   ACE-Step-1.5\     ACE-Step 1.5 and its Python environment, which also runs the server (VAE, MusicGen, ACE-Step)
   orchestra-env\    the Orchestra GPT's environment (Demucs, Basic Pitch with onnxruntime, pretty_midi)
   orchestra\work\   the GPT's model.pt (copied from site\models\orchestra\) and, after the first job, its soundfont
   fluidsynth\       FluidSynth 2.6.4, the official Windows build (plays the orchestra)
   hf\               model downloads (MusicGen-Melody now; ACE-Step's checkpoints on the first start)
+  bigvgan\          BigVGAN v2 (NVIDIA, MIT licence, 489 MB): the VAE's vocoder (Griffin-Lim without it)
 
 It needs an internet connection and installs uv (https://docs.astral.sh/uv/) if it is missing. Running it again is
 safe: finished steps are skipped. Then start the app with "Mindscape - Start.bat" (app\start.ps1).
 #>
 param(
   [string]$Dir = $(if ($env:MINDSCAPE_HOME) { $env:MINDSCAPE_HOME } else { Join-Path $env:LOCALAPPDATA 'Mindscape' }),
-  [switch]$SkipMusicGenDownload
+  [switch]$SkipMusicGenDownload,
+  [switch]$SkipBigVGAN
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # Invoke-WebRequest is much faster without the progress bar
 $repo = Split-Path -Parent $PSScriptRoot
 $env:UV_SYSTEM_CERTS = '1' # trust the Windows certificate store (needed behind TLS-inspecting networks)
 
-function Step($n, $text) { Write-Host ''; Write-Host "[$n/7] $text" -ForegroundColor Cyan }
+function Step($n, $text) { Write-Host ''; Write-Host "[$n/8] $text" -ForegroundColor Cyan }
 function Run($exe) {
   & $exe @args
   if ($LASTEXITCODE -ne 0) { throw "$exe $($args -join ' ') failed (exit code $LASTEXITCODE)" }
@@ -97,6 +99,29 @@ if ($SkipMusicGenDownload) {
   Write-Host 'Skipped: it downloads on the first start.'
 } else {
   Run $acePy -c "import truststore; truststore.inject_into_ssl(); from huggingface_hub import snapshot_download; snapshot_download('facebook/musicgen-melody')"
+}
+
+Step 8 'BigVGAN vocoder for the VAE (489 MB)'
+# The same pinned revision and checksums as model/vae/vocoder.py.
+$bv = Join-Path $Dir 'bigvgan'
+$bvUrl = 'https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x/resolve/95a9d1dcb12906c03edd938d77b9333d6ded7dfb'
+$bvFiles = @{
+  'config.json'          = '65b7f487bfaf15256056a75f6667ef5f640214c981922a111927873705ea4ddb'
+  'bigvgan_generator.pt' = 'd9fe7ec6bd0b44ed9d66973d5012d8181c1570b01e5c72df51973e241dccd357'
+}
+if ($SkipBigVGAN) {
+  Write-Host 'Skipped: the VAE uses Griffin-Lim.'
+} else {
+  New-Item -ItemType Directory -Force $bv | Out-Null
+  foreach ($name in $bvFiles.Keys) {
+    $file = Join-Path $bv $name
+    if ((Test-Path $file) -and (Get-FileHash $file -Algorithm SHA256).Hash -eq $bvFiles[$name]) { continue }
+    Invoke-WebRequest "$bvUrl/$name" -OutFile $file
+    if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $bvFiles[$name]) {
+      Remove-Item $file
+      throw "$name does not match the BigVGAN file the app was tested with."
+    }
+  }
 }
 
 Write-Host ''
