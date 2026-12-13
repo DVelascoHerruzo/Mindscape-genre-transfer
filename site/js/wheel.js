@@ -96,18 +96,19 @@
       opts.onGenre(genres[j].id);
     }
 
-    // Inner ring: strength presets (static positions)
+    // Inner ring: strength presets (static positions). Off for models that only have examples.
+    let presetsOn = true;
     const innerSegs = presets.map((p) => {
       const c = PRESET_ANGLES[p.id];
       const seg = node('g', { class: 'seg', role: 'radio', 'aria-checked': 'false', 'aria-label': `${p.label} strength`, tabindex: '0' }, innerRing);
       node('path', { class: 'seg-path', d: sectorPath(R.innerIn, R.innerOut, c - 60, c + 60) }, seg);
       const lbl = node('text', { class: 'lbl lbl-inner', transform: labelTransform((R.innerIn + R.innerOut) / 2 + 2, c) }, innerLabels);
       lbl.textContent = p.label;
-      seg.addEventListener('click', () => opts.onPreset(p.id));
+      seg.addEventListener('click', () => { if (presetsOn) opts.onPreset(p.id); });
       seg.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          opts.onPreset(p.id);
+          if (presetsOn) opts.onPreset(p.id);
         }
       });
       return { p, seg, lbl };
@@ -183,6 +184,12 @@
         presetTarget = nearestAngle(presetAngle, PRESET_ANGLES[id]);
         markSelected(innerSegs, s);
         startAnimation();
+      },
+      /* Off: the strength ring is dimmed and ignores clicks (models that only have the team's examples). */
+      setPresetsEnabled(on) {
+        presetsOn = !!on;
+        [innerRing, innerLabels, presetArc].forEach((g) => g.classList.toggle('is-off', !presetsOn));
+        innerSegs.forEach((x) => { x.seg.setAttribute('aria-disabled', String(!presetsOn)); x.seg.tabIndex = presetsOn ? 0 : -1; });
       },
       setCenter(top, bottom) {
         knobTop.textContent = top;

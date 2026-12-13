@@ -1,4 +1,4 @@
-"""What every backend shares: the adapter contract (docs/CONSTITUTION.md §4.1) and audio helpers."""
+"""What every backend shares: the adapter contract (docs/engineering/CONSTITUTION.md §4.1) and audio helpers."""
 
 import os
 import shutil
@@ -23,6 +23,7 @@ class Backend:
         self.reason = "not loaded yet"
         self.device = None
         self.detail = None
+        self.detail_last = None  # optional: what the last transform() used, returned with the job
 
     def load(self) -> None:
         raise NotImplementedError

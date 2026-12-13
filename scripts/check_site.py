@@ -1,4 +1,4 @@
-"""Consistency checks for the static site and the model server (docs/CONSTITUTION.md).
+"""Consistency checks for the static site and the model server (docs/engineering/CONSTITUTION.md).
 
     python scripts/check_site.py          # from the repository root; needs pyyaml
 
@@ -7,7 +7,12 @@ Checks that:
   * demo/manifest.json, demo/metrics.json and models/vae/vae_meta.json parse and agree with config.js;
   * every file the manifest and index.html point to exists, and every local URL is relative
     (the site is served from /Mindscape-genre-transfer/ on GitHub Pages);
-  * server/presets.yaml covers every genre and every server model in config.js;
+  * every local stylesheet and script in index.html ends in ?v=dev, which the deploy stamps with the
+    commit, so a browser never mixes a new page with cached old CSS/JS;
+  * every model that does not run in the browser (ACE-Step + LoRA, MusicGen, the Orchestra GPT: the site
+    plays the team's examples) has an example for every demo clip and every other genre, or, for a model
+    with "targets" (the Orchestra GPT goes to classical only), for every target of the clips it covers;
+  * server/presets.yaml (the team's experiment server, not used by the site) covers every genre and server model;
   * no file under site/ is a WAV or over GitHub's 100 MB limit.
 Exits 1 with a list of problems, 0 when everything passes. Never changes anything.
 """
@@ -94,7 +99,7 @@ def main():
             for k in ("id", "label", "short", "kind", "tagline", "runs", "params"):
                 if k not in m:
                     problem(f"config.js method {m.get('id')}: missing {k}")
-            if set(m.get("params", {})) != set(preset_ids):
+            if ("browser" in m.get("runs", []) or "server" in m.get("runs", [])) and set(m.get("params", {})) != set(preset_ids):
                 problem(f"config.js method {m['id']}: params must cover presets {preset_ids}")
         server_models = [m["id"] for m in cfg["methods"] if "server" in m["runs"]]
 
@@ -117,6 +122,25 @@ def main():
                         if target not in genres or target == s.get("genre"):
                             problem(f"{where}: bad target {target!r} for {model}")
                         site_file(url, f"{where} → {model}/{target}")
+            for m in cfg["methods"]:
+                if "browser" in m["runs"]:
+                    continue
+                # A model with "targets" goes only to those genres (the Orchestra GPT: classical), and only from
+                # the sources it has examples for; every other examples model covers every direction.
+                targets = set(m.get("targets", genres))
+                if targets - set(genres):
+                    problem(f"config.js method {m['id']}: unknown targets {sorted(targets - set(genres))}")
+                covered = [s for s in manifest.get("sources", []) if m["id"] in (s.get("outputs") or {})]
+                if not covered:
+                    problem(f"manifest: no examples at all for {m['id']}")
+                for s in (covered if "targets" in m else manifest.get("sources", [])):
+                    have = set((s.get("outputs") or {}).get(m["id"], {}))
+                    want = targets - {s.get("genre")}
+                    if have != want:
+                        problem(f"manifest source {s.get('id')}: {m['id']} examples {sorted(have)} should be {sorted(want)}")
+            for g in genres:
+                if g not in manifest.get("references", {}):
+                    problem(f"manifest references: missing {g} (the Studio offers it next to the examples)")
             for g, url in manifest.get("references", {}).items():
                 if g not in genres:
                     problem(f"manifest reference: unknown genre {g!r}")
@@ -132,8 +156,8 @@ def main():
                     problem(f"metrics.json summary is missing {m}")
 
         for g in genres:
-            if g not in (presets.get("captions") or {}):
-                problem(f"server/presets.yaml captions: missing {g}")
+            if g not in (cfg.get("captions") or {}):
+                problem(f"config.js captions: missing {g}")
         for m in server_models:
             if m not in presets:
                 problem(f"server/presets.yaml: no section for server model {m!r}")
@@ -147,6 +171,8 @@ def main():
     for url in links.urls:
         if is_local(url):
             site_file(url, "index.html")
+            if url.split("?")[0].endswith((".css", ".js")) and not url.endswith("?v=dev"):
+                problem(f"index.html: {url} must end in ?v=dev (cache-busting, stamped on deploy)")
 
     for f in SITE.rglob("*"):
         if f.is_file():

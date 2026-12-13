@@ -1,0 +1,10 @@
+# Override for GPUs with less than ~14 GB of VRAM that run all three models (e.g. an RTX 3080 10 GB).
+# Jobs run one at a time, so only the model in use stays on the GPU. Without this, MusicGen (~3.5 GB)
+# and the ACE-Step DiT (~4 GB) stay resident and ACE-Step falls back to decoding audio on the CPU,
+# which takes many minutes. Used by start_local.ps1 automatically; elsewhere: MINDSCAPE_PRESETS=server/presets.lowvram.yaml
+
+musicgen:
+  offload_when_idle: true
+
+ace-step-lora:
+  offload_dit_to_cpu: true

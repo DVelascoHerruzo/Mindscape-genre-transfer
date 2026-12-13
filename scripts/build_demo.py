@@ -1,4 +1,5 @@
-"""Build the website's demo gallery and its metrics from the three models' outputs.
+"""Build the website's demo gallery and its metrics from the three audio models' outputs.
+(The Orchestra GPT's examples are rendered by scripts/build_orchestra_demo.py; this script keeps them.)
 
     python scripts/build_demo.py --ace-step DIR --musicgen DIR [--checkpoint model/runs/demo/best.pt]
 
@@ -39,7 +40,7 @@ sys.path.insert(0, str(ROOT / "model"))
 from vae import audio  # noqa: E402
 from vae.transfer import Bundle  # noqa: E402
 
-GENRES = ("classical", "jazz", "metal", "pop")  # site order (docs/CONSTITUTION.md)
+GENRES = ("classical", "jazz", "metal", "pop")  # site order (docs/engineering/CONSTITUTION.md)
 MODELS = ("vae", "ace-step-lora", "musicgen")
 CLAP_ID = "laion/clap-htsat-unfused"
 CLAP_LABELS = {"classical": "classical", "jazz": "jazz", "metal": "heavy metal", "pop": "pop"}
@@ -183,7 +184,8 @@ def main():
     # 3. MP3s for the site.
     audio_dir = out / "audio"
     for stale in audio_dir.rglob("*.mp3"):  # files only: OneDrive can lock the folders themselves
-        stale.unlink()
+        if not stale.name.startswith("orchestra-gpt_"):  # rendered by scripts/build_orchestra_demo.py
+            stale.unlink()
     files = {"sources": {}, "references": {}}
     for g in GENRES:
         rel = f"demo/audio/{g}/source.mp3"
@@ -279,7 +281,7 @@ def main():
         })
     manifest = {
         "version": 2,
-        "about": "Demo gallery for the Mindscape site. Built by scripts/build_demo.py; schema in docs/CONSTITUTION.md.",
+        "about": "Demo gallery for the Mindscape site. Built by scripts/build_demo.py; schema in docs/engineering/CONSTITUTION.md.",
         "credit": "Source and reference clips: GTZAN genre collection (G. Tzanetakis and P. Cook, 2002), "
                   "used for non-commercial research and teaching; rights remain with the original rights holders.",
         "settings": {
@@ -290,6 +292,15 @@ def main():
         "references": files["references"],
         "sources": sources,
     }
+    # The Orchestra GPT's examples come from scripts/build_orchestra_demo.py (another environment): keep them.
+    old = json.loads((out / "manifest.json").read_text(encoding="utf-8")) if (out / "manifest.json").exists() else {}
+    for s in old.get("sources", []):
+        kept = (s.get("outputs") or {}).get("orchestra-gpt")
+        new = next((x for x in sources if x["id"] == s["id"]), None)
+        if kept and new and all((ROOT / "site" / rel).exists() for rel in kept.values()):
+            new["outputs"]["orchestra-gpt"] = kept
+    if "orchestra-gpt" in old.get("settings", {}):
+        manifest["settings"]["orchestra-gpt"] = old["settings"]["orchestra-gpt"]
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
     size = sum(p.stat().st_size for p in audio_dir.rglob("*.mp3")) / 1e6
     print(json.dumps({"summary": summary, "judges": {k: v.get("real_clip_accuracy") for k, v in metrics["judges"].items()},

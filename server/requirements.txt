@@ -11,3 +11,4 @@ torchaudio
 transformers>=4.45      # MusicGen-Melody
 imageio-ffmpeg          # only if ffmpeg is not installed
 huggingface_hub         # BigVGAN download for the VAE (optional)
+truststore              # model downloads trust the OS certificate store (needed on some Windows networks)

@@ -4,7 +4,7 @@
 IE University · Research phase · Version 2 · 9 November 2026
 Authors: *[group members]*
 
-> **Status: extended evidence version (v2).** The primary literature-review deliverable is now [LITERATURE_REVIEW.md](LITERATURE_REVIEW.md) (v3, the short review, 9 Nov 2026). This document is kept as the full evidence base. Its scope recommendations (§12.3) are superseded by the v3 scope decisions in [PLANNING_SUMMARY.md](PLANNING_SUMMARY.md): classical + rock, instrumental MVP, mel-spectrogram autoencoder instead of RAVE, genre probe + LoRA as trained components. Corrections from the v3 verification pass have been applied here.
+> **Status: extended evidence version (v2).** The primary literature-review deliverable is now [LITERATURE_REVIEW.md](LITERATURE_REVIEW.md) (v3, the short review, 9 Nov 2026). This document is kept as the full evidence base. Its scope recommendations (§12.3) are superseded by the v3 scope decisions in [PLANNING_SUMMARY.md](../planning/PLANNING_SUMMARY.md): classical + rock, instrumental MVP, mel-spectrogram autoencoder instead of RAVE, genre probe + LoRA as trained components. Corrections from the v3 verification pass have been applied here.
 >
 > **Scope.** This review supports the project defined in `Advanced AI Project.md`: *"A web application that takes an uploaded music file and with the user's input it can change it to another music genre"*. The plan uses autoencoder-style models per genre and guided diffusion models, steered by a text prompt or by predefined style buttons, starting with 2–3 genres. Version 1 of this review (4 Nov 2026) assumed a MIDI-only system and has been replaced. Its symbolic-music material survives in condensed form in §3.10.
 

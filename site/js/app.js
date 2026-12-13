@@ -1,5 +1,8 @@
-/* Mindscape site: routing, the Studio (clip × target × strength × method → takes) and the server dialog.
-   Vocabulary and rules: docs/CONSTITUTION.md. Data: js/config.js, demo/manifest.json, demo/metrics.json. */
+/* Mindscape site: routing and the Studio (clip × target × strength × model → takes).
+   The VAE runs live in the browser on any clip. ACE-Step + LoRA, MusicGen and the Orchestra GPT play the examples
+   the team rendered (demo clips only): turning the wheel plays that model's example for the chosen genre.
+   A model with "targets" in config.js (the Orchestra GPT: classical) has examples toward those genres only.
+   Vocabulary and rules: docs/engineering/CONSTITUTION.md. Data: js/config.js, demo/manifest.json. */
 (function () {
   'use strict';
 
@@ -9,29 +12,34 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const DESKTOP_MQ = window.matchMedia('(min-width: 1100px)'); // must match css/style.css
   const VIEWS = ['studio', 'compare', 'models', 'results', 'about'];
-  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, midi: 0 };
+  const SLOT = { vae: 1, 'ace-step-lora': 2, musicgen: 3, 'orchestra-gpt': 4, reference: 0 };
   const player = window.MSPlayer;
 
   const genre = (id) => CFG.genres.find((g) => g.id === id);
   const method = (id) => CFG.methods.find((m) => m.id === id);
   const preset = (id) => CFG.presets.find((p) => p.id === id);
-  const isServerMethod = (id) => method(id).runs.includes('server') && !method(id).runs.includes('browser');
+  /* A model that runs here (the VAE) vs one that only has the team's pre-rendered examples. */
+  const isLive = (id) => method(id).runs.includes('browser');
+  const isExamples = (id) => !isLive(id);
+  const targetsOf = (id) => method(id).targets || CFG.genres.map((g) => g.id);
+  /* Demo clips that have this model's examples (all four for ACE-Step and MusicGen). */
+  const sourcesFor = (id) => (state.manifest ? state.manifest.sources.filter((s) => s.outputs && s.outputs[id]) : []);
 
   const state = {
     view: 'studio',
-    clip: null,          // { id, kind, name, file, url, buffer, duration, demo, genre, analysis, analysing, midiJob }
+    clip: null,          // { id, kind, name, file, url, buffer, duration, demo, genre, analysis, analysing }
     target: 'jazz',
     preset: 'balanced',
     method: 'vae',
     ab: 'original',
-    takes: [],           // { key, clipId, method, target, preset, variant, url, blob, kind: live|gallery, seconds, ext }
+    takes: [],           // { key, clipId, method, target, preset, variant, url, blob, kind: live|gallery|reference, seconds, ext }
     current: null,       // the take heard as "Styled"
     busy: false,
     owner: 'studio',
     manifest: null,
-    metrics: null,
     vaeMeta: null,
     moved: null,         // { point, moved, target } from the last VAE render
+    lastDemo: null,      // id of the last demo clip, reused when an examples model needs one
   };
   let clipCounter = 0;
 
@@ -76,7 +84,6 @@
     $$('.view').forEach((v) => { v.hidden = v.dataset.view !== view; });
     $$('[data-nav]').forEach((a) => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     window.MSCharts.hideTip();
-    if (view !== 'studio' && view !== 'compare') { /* reading pages keep playing */ }
     if (h && VIEWS.includes(h)) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
 
@@ -95,7 +102,15 @@
     wheel = window.MSWheel($('#wheel'), {
       genres: CFG.genres.map((g) => ({ id: g.id, label: g.label })),
       presets: CFG.presets.map((p) => ({ id: p.id, label: p.label })),
-      onGenre: (id) => { state.target = id; syncSelection(); },
+      onGenre: (id) => {
+        state.target = id;
+        syncSelection();
+        if (!isExamples(state.method)) return;
+        if (state.clip && id !== state.clip.genre && !targetsOf(state.method).includes(id)) {
+          toast(`${method(state.method).short} only goes to ${targetsOf(state.method).map((g) => genre(g).label).join(', ')}. Turn the wheel there, or pick another model.`, 5000);
+        }
+        playExample();
+      },
       onPreset: (id) => { state.preset = id; syncSelection(); },
       onCenter: () => setAB(state.ab === 'styled' ? 'original' : 'styled'),
     });
@@ -103,20 +118,25 @@
     wheel.setPreset(state.preset);
   }
 
-  /* ---------------- methods ---------------- */
+  /* Examples models: the wheel is the player. The clip's own genre plays the original. */
+  async function playExample() {
+    if (!state.clip) return;
+    state.ab = state.current ? 'styled' : 'original';
+    await listen();
+    renderAB();
+    applyTheme();
+    if (!player.playing) player.play();
+  }
+
+  /* ---------------- models ---------------- */
   function methodStatus(id) {
-    const m = method(id);
-    if (m.runs.includes('browser')) {
-      const ok = id === 'vae' ? window.MSVae.supported() : (window.GTPipeline ? window.GTPipeline.supported() : { ok: false, reason: 'Not loaded.' });
+    if (isLive(id)) {
+      const ok = window.MSVae.supported();
       return ok.ok ? { cls: 'ok', text: 'In your browser' } : { cls: 'off', text: 'Unavailable here', reason: ok.reason };
     }
-    const S = window.MSServer;
-    if (S.status === 'online') {
-      const h = S.health.models && S.health.models[id];
-      if (h && h.ready) return { cls: 'ok', text: (h.detail || '').startsWith('mock') ? 'Server (mock)' : 'On GPU server' };
-      return { cls: 'warn', text: h ? 'Server: not ready' : 'Not on this server', reason: h && h.reason };
-    }
-    return { cls: 'off', text: 'Needs GPU server' };
+    const n = sourcesFor(id).length || 'the';
+    const to = method(id).targets ? ` toward ${method(id).targets.map((g) => genre(g).label).join(', ')}` : ': one example per direction';
+    return { cls: 'ok', text: 'Team examples', reason: `Rendered by the team on ${n} demo clips${to}.` };
   }
 
   function buildMethods() {
@@ -129,21 +149,38 @@
       b.setAttribute('role', 'radio');
       b.dataset.method = m.id;
       b.innerHTML = `<span class="swatch s${SLOT[m.id]}" aria-hidden="true"></span>
-        <span class="method-main"><span class="method-name">${m.label}${m.kind === 'baseline' ? ' <em>baseline</em>' : ''}</span>
+        <span class="method-main"><span class="method-name">${m.label}</span>
         <span class="method-tag">${m.tagline}</span></span><span class="status" data-status></span>`;
-      b.addEventListener('click', () => { state.method = m.id; syncSelection(); });
+      b.addEventListener('click', () => selectMethod(m.id));
       b.addEventListener('keydown', (e) => {
         const ix = CFG.methods.findIndex((x) => x.id === m.id);
         const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
         e.preventDefault();
         const next = CFG.methods[(ix + d + CFG.methods.length) % CFG.methods.length];
-        state.method = next.id;
-        syncSelection();
+        selectMethod(next.id);
         $(`[data-method="${next.id}"]`).focus();
       });
       host.appendChild(b);
     });
+  }
+
+  /* Picking an examples model needs a demo clip it has examples for, and a genre it goes to. */
+  async function selectMethod(id) {
+    state.method = id;
+    if (isExamples(id) && !targetsOf(id).includes(state.target)) state.target = targetsOf(id)[0];
+    syncSelection();
+    if (!isExamples(id) || !state.manifest) return;
+    const ok = sourcesFor(id);
+    if (state.clip && state.clip.demo && ok.includes(state.clip.demo)) return;
+    if (!ok.length) return;
+    const pick = ok.find((s) => s.id === state.lastDemo) || ok[0];
+    if (state.clip) {
+      toast(state.clip.demo
+        ? `${method(id).short} has no example for this clip, so the ${genre(pick.genre).label.toLowerCase()} demo clip is loaded.`
+        : `${method(id).short} only has the team's examples for the demo clips, so the ${genre(pick.genre).label.toLowerCase()} demo clip is loaded.`, 6000);
+    }
+    await loadDemo(pick.id);
   }
 
   function renderMethods() {
@@ -157,8 +194,14 @@
       el.textContent = s.text;
       b.title = s.reason || '';
     });
-    $('#optsVae').hidden = state.method !== 'vae';
-    $('#optsPrompt').hidden = !isServerMethod(state.method);
+    const examples = isExamples(state.method);
+    $('#optsVae').hidden = examples;
+    $('#optsExamples').hidden = !examples;
+    // Uploads only make sense for the model that runs here.
+    $('#dropzone').classList.toggle('is-off', examples);
+    $('#fileInput').disabled = examples;
+    $('#dropNote').hidden = !examples;
+    wheel.setPresetsEnabled(!examples);
   }
 
   /* ---------------- clips ---------------- */
@@ -188,7 +231,12 @@
       const blob = await (await fetch(s.audio)).blob();
       const file = new File([blob], `${s.id}-excerpt.mp3`, { type: 'audio/mpeg' });
       const buffer = await decodeBlob(blob);
+      if (!isExamples(state.method) || sourcesFor(state.method).includes(s)) state.lastDemo = s.id;
       await setClip({ kind: 'demo', name: `${genre(s.genre).label} excerpt`, file, url: s.audio, buffer, demo: s, genre: s.genre });
+      if (isExamples(state.method) && !sourcesFor(state.method).includes(s)) {
+        const others = sourcesFor(state.method).map((x) => genre(x.genre).label.toLowerCase()).join(', ');
+        toast(`${method(state.method).short} has no example for this clip: try the ${others} clip, or the VAE.`, 6000);
+      }
     } catch (e) {
       toast(e.message);
     } finally {
@@ -198,12 +246,13 @@
 
   async function loadUpload(file) {
     if (!file) return;
+    if (isExamples(state.method)) { toast(`${method(state.method).short} only has the team's examples. Choose the VAE to transform your own clip.`, 6000); return; }
     if (file.size > 60 * 1024 * 1024) { toast('That file is over 60 MB. Trim it to a short clip first.'); return; }
     try {
       setBusy('Decoding your clip', 0);
       const full = await decodeBlob(file);
       const cut = bufferSlice(full, CFG.limits.max_seconds);
-      const blob = window.GTExport.toWav(cut);
+      const blob = window.MSWav.toWav(cut);
       const name = file.name.replace(/\.[^.]+$/, '');
       const wavFile = new File([blob], slug(name) + '.wav', { type: 'audio/wav' });
       await setClip({ kind: 'upload', name, file: wavFile, url: URL.createObjectURL(blob), buffer: cut, fullSeconds: full.duration });
@@ -217,7 +266,6 @@
   async function setClip(c) {
     if (state.clip && state.clip.kind === 'upload') URL.revokeObjectURL(state.clip.url);
     state.takes.filter((t) => t.kind === 'live').forEach((t) => URL.revokeObjectURL(t.url));
-    if (state.clip && state.clip.midiJob) state.clip.midiJob.dispose();
     c.id = 'clip' + (++clipCounter);
     c.duration = c.buffer.duration;
     state.clip = c;
@@ -226,20 +274,27 @@
     state.moved = null;
     state.ab = 'original';
     if (c.demo) {
-      Object.entries(c.demo.outputs).forEach(([m, byTarget]) => Object.entries(byTarget).forEach(([t, url]) => {
-        state.takes.push({ key: `${m}|${t}|gallery`, clipId: c.id, method: m, target: t, preset: null, url, kind: 'gallery', ext: 'mp3' });
-      }));
+      Object.entries(c.demo.outputs).forEach(([m, byTarget]) => {
+        if (!method(m)) return;
+        Object.entries(byTarget).forEach(([t, url]) => {
+          state.takes.push({ key: `${m}|${t}|gallery`, clipId: c.id, method: m, target: t, preset: null, url, kind: 'gallery', ext: 'mp3' });
+        });
+      });
+      Object.entries(state.manifest.references || {}).forEach(([t, url]) => {
+        if (t !== c.genre && genre(t)) state.takes.push({ key: `reference|${t}`, clipId: c.id, method: 'reference', target: t, preset: null, url, kind: 'reference', ext: 'mp3' });
+      });
       if (state.target === c.genre) {
-        state.target = CFG.genres.find((g) => g.id !== c.genre).id;
+        const can = isExamples(state.method) ? targetsOf(state.method) : CFG.genres.map((g) => g.id);
+        state.target = (can.find((g) => g !== c.genre) || CFG.genres.find((g) => g.id !== c.genre).id);
         wheel.setGenre(state.target);
       }
     }
-    $$('#demoChips .demo-chip').forEach((b) => b.setAttribute('aria-checked', String(c.demo && b.dataset.source === c.demo.id)));
+    $$('#demoChips .demo-chip').forEach((b) => b.setAttribute('aria-checked', String(!!c.demo && b.dataset.source === c.demo.id)));
     $('#clipCard').hidden = false;
     $('#clipName').textContent = c.name;
     $('#clipMeta').textContent = c.kind === 'demo'
-      ? `${mmss(c.duration)} · GTZAN excerpt · pre-rendered takes from all three models`
-      : `${mmss(c.duration)}${c.fullSeconds > c.duration + 0.5 ? ` used of ${mmss(c.fullSeconds)}` : ''} · stays on this device unless you use a server model`;
+      ? `${mmss(c.duration)} · GTZAN excerpt · the VAE live, plus the team's examples`
+      : `${mmss(c.duration)}${c.fullSeconds > c.duration + 0.5 ? ` used of ${mmss(c.fullSeconds)}` : ''} · stays on this device`;
     drawWave();
     $('#detected').hidden = true;
     state.owner = 'studio';
@@ -253,7 +308,6 @@
     if (!state.clip) return;
     player.pause();
     if (state.clip.kind === 'upload') URL.revokeObjectURL(state.clip.url);
-    if (state.clip.midiJob) state.clip.midiJob.dispose();
     state.takes.filter((t) => t.kind === 'live').forEach((t) => URL.revokeObjectURL(t.url));
     state.clip = null;
     state.takes = [];
@@ -347,7 +401,7 @@
       state.current = t;
       if (state.ab === 'styled') listen();
     }
-    if (!t && state.ab === 'styled') setAB('original');
+    if (!t && state.ab === 'styled') { state.ab = 'original'; listen(); }
     renderMethods();
     renderTakes();
     renderRun();
@@ -368,12 +422,17 @@
   }
 
   function setAB(ab) {
-    if (ab === 'styled' && !state.current) { toast('No styled take for this choice yet: press Transform.'); return; }
+    if (ab === 'styled' && !state.current) {
+      toast(isExamples(state.method) ? `Turn the wheel to ${targetsOf(state.method).length < CFG.genres.length ? targetsOf(state.method).map((g) => genre(g).label).join(', ') : 'another genre'} to hear the team's example.` : 'No styled take for this choice yet: press Transform.');
+      return;
+    }
     state.ab = ab;
     listen();
     renderAB();
     applyTheme();
   }
+
+  const shortOf = (t) => (t.kind === 'reference' ? 'Real clip' : method(t.method).short);
 
   function renderAB() {
     $$('.ab [data-ab]').forEach((b) => {
@@ -382,7 +441,7 @@
     });
     const heard = state.ab === 'styled' && state.current;
     // Small label on top, big label below.
-    wheel.setCenter(heard ? method(state.current.method).short : 'Hearing', heard ? genre(state.current.target).label : 'Original');
+    wheel.setCenter(heard ? shortOf(state.current) : 'Hearing', heard ? genre(state.current.target).label : 'Original');
     $('#playBtn').disabled = !state.clip;
     $('#seek').disabled = !state.clip;
   }
@@ -433,20 +492,29 @@
 
   /* ---------------- takes ---------------- */
   function takeLabel(t) {
+    if (t.kind === 'reference') return `Real ${genre(t.target).label} clip`;
     return `${genre(t.target).label} · ${method(t.method).short}${t.preset ? ' · ' + preset(t.preset).label : ''}`;
+  }
+  function takeMeta(t) {
+    if (t.kind === 'reference') return 'a different piece, for comparison';
+    if (t.kind === 'gallery') return t.method === 'vae' ? 'pre-rendered with our VAE' : t.method === 'orchestra-gpt' ? 'written by our GPT, played by FluidSynth' : 'example rendered by the team';
+    return (t.where || 'live') + (t.seconds ? ` · ${t.seconds.toFixed(1)} s` : '');
   }
 
   function renderTakes() {
     const host = $('#takes');
     host.innerHTML = '';
     if (!state.clip) {
-      host.innerHTML = '<li class="takes-empty">Pick a clip, a genre and a method, then press Transform. Demo clips come with the team\'s pre-rendered outputs.</li>';
+      host.innerHTML = '<li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step, MusicGen and the Orchestra GPT play the team\'s examples.</li>';
       return;
     }
-    const takes = state.takes.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'live' ? -1 : 1));
+    const order = { live: 0, gallery: 1, reference: 2 };
+    const takes = state.takes.slice().sort((a, b) => order[a.kind] - order[b.kind]);
     const shown = takes.filter((t) => t.kind === 'live' || t.target === state.target);
     if (!shown.length) {
-      host.innerHTML = `<li class="takes-empty">No takes toward ${genre(state.target).label} yet. Press Transform.</li>`;
+      host.innerHTML = `<li class="takes-empty">${state.target === state.clip.genre
+        ? 'This clip is already ' + genre(state.target).label + ': turn the wheel to another genre.'
+        : 'No takes toward ' + genre(state.target).label + ' yet. Press Transform.'}</li>`;
       return;
     }
     shown.forEach((t) => {
@@ -455,11 +523,11 @@
       li.innerHTML = `<button type="button" class="take-play" aria-label="Listen to ${takeLabel(t)}">
           <span class="swatch s${SLOT[t.method]}" aria-hidden="true"></span>
           <span class="take-main"><span class="take-name">${takeLabel(t)}</span>
-          <span class="take-meta">${t.kind === 'gallery' ? 'pre-rendered by the team' : (t.where || 'live') + (t.seconds ? ` · ${t.seconds.toFixed(1)} s` : '')}</span></span>
+          <span class="take-meta">${takeMeta(t)}</span></span>
         </button>
         <a class="icon-btn take-dl" aria-label="Download ${takeLabel(t)}" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/></svg></a>`;
       $('.take-play', li).addEventListener('click', () => {
-        state.method = t.method;
+        if (t.kind !== 'reference') state.method = t.method;
         state.target = t.target;
         if (t.preset) state.preset = t.preset;
         syncSelection();
@@ -472,28 +540,32 @@
       });
       const a = $('.take-dl', li);
       a.href = t.url;
-      a.download = `${slug(state.clip.name)}_mindscape-${t.method}-${t.target}${t.preset ? '-' + t.preset : ''}.${t.ext || 'wav'}`;
+      a.download = t.kind === 'reference'
+        ? `reference-${t.target}.${t.ext}`
+        : `${slug(state.clip.name)}_mindscape-${t.method}-${t.target}${t.preset ? '-' + t.preset : ''}.${t.ext || 'wav'}`;
       li.appendChild(a);
       host.appendChild(li);
     });
   }
 
-  /* ---------------- run ---------------- */
+  /* ---------------- run (the VAE only) ---------------- */
   function runPlan() {
     const m = state.method;
+    if (isExamples(m)) {
+      if (!state.clip) return { label: 'Pick a demo clip', disabled: true, where: `${method(m).short}: the team's examples for the four demo clips.` };
+      if (!targetsOf(m).includes(state.target) && state.target !== state.clip.genre) {
+        return { label: `Turn the wheel to ${targetsOf(m).map((g) => genre(g).label).join(', ')}`, disabled: true, where: `${method(m).short} only writes toward ${targetsOf(m).map((g) => genre(g).label).join(', ')}.` };
+      }
+      if (m === 'orchestra-gpt') return { label: 'Turn the wheel to listen', disabled: true, where: 'Pre-rendered with the team\'s pipeline: Demucs + Basic Pitch hear the melody, the GPT writes the orchestra · strength does not apply' };
+      return { label: 'Turn the wheel to listen', disabled: true, where: 'Pre-rendered by the team · one example per direction · strength does not apply' };
+    }
     if (!state.clip) return { label: 'Choose a clip', disabled: true, where: 'Upload a clip or pick a demo clip to start.' };
     const s = methodStatus(m);
     const what = `Transform to ${genre(state.target).label}`;
-    if (method(m).runs.includes('browser')) {
-      if (s.cls !== 'ok') return { label: what, disabled: true, where: s.reason };
-      const note = m === 'vae'
-        ? (window.MSVae.info ? 'Runs on this device · nothing is uploaded' : 'Runs on this device · first run downloads the model (32 MB) · nothing is uploaded')
-        : 'Runs on this device · downloads the transcription model and instrument samples · nothing is uploaded';
-      return { label: what, where: note };
-    }
-    if (s.cls === 'ok') return { label: what, where: `Sends the clip to ${window.MSServer.host} to run on its GPU` };
-    const gallery = state.takes.some((t) => t.kind === 'gallery' && t.method === m);
-    return { label: 'Connect a GPU server', connect: true, where: gallery ? 'Pre-rendered takes for this demo clip are in the list below.' : `${method(m).label} needs a GPU server.` };
+    if (s.cls !== 'ok') return { label: what, disabled: true, where: s.reason };
+    if (state.target === state.clip.genre) return { label: what, disabled: true, where: 'This clip is already this genre: turn the wheel to another one.' };
+    const note = window.MSVae.info ? 'Runs on this device · nothing is uploaded' : 'Runs on this device · first run downloads the model (32 MB) · nothing is uploaded';
+    return { label: what, where: note };
   }
 
   function renderRun() {
@@ -501,10 +573,8 @@
     const btn = $('#runBtn');
     $('#runLabel').textContent = state.busy ? state.busy : plan.label;
     btn.disabled = !!state.busy || !!plan.disabled;
-    btn.dataset.connect = plan.connect ? '1' : '';
     const mini = $('#runWhere').dataset.mini;
-    $('#runWhere').textContent = mini || plan.where || '';
-    $('#privacy').textContent = 'Uploads stay in your browser for the VAE and the MIDI baseline. ACE-Step and MusicGen only run on a GPU server you connect, which receives the clip.';
+    $('#runWhere').textContent = (isLive(state.method) && mini) || plan.where || '';
   }
 
   function setBusy(label, fraction) {
@@ -521,45 +591,29 @@
 
   async function run() {
     const plan = runPlan();
-    if (plan.connect) { openServerDialog(); return; }
-    if (plan.disabled || state.busy) return;
+    if (plan.disabled || state.busy || !isLive(state.method)) return;
     const c = state.clip, m = state.method, target = state.target, p = state.preset;
     const variant = variantFor(m);
     const t0 = performance.now();
     const stage = (label, f) => setBusy(label, f);
     try {
-      let url, blob, where, ext = 'wav';
-      if (m === 'vae') {
-        stage('Loading the VAE', 0);
-        if (!c.analysis) {
-          if (!c.analysing || c.analysisError) { showMiniStatus(''); analyse(c); }
-          await c.analysing;
-        }
-        const { example } = vaeTargetIndex();
-        const out = await window.MSVae.render(c.id, {
-          target, strength: Number(method('vae').params[p].style_mix), example, iterations: Number($('#vaeQuality').value),
-        }, (s, f) => stage(s === 'Vocoder' ? 'Vocoder (Griffin-Lim)' : s, f));
-        blob = window.GTExport.toWav(monoBuffer(out.wav, out.sampleRate));
-        state.moved = out;
-        where = 'in your browser';
-      } else if (m === 'midi') {
-        if (!c.midiJob) c.midiJob = window.GTPipeline.create(c.file, { onProgress: (s, f) => stage(s, f) });
-        await c.midiJob.ready;
-        const out = await c.midiJob.render(target, p, (s, f) => stage(s, f));
-        blob = await (await fetch(out.url)).blob();
-        where = 'in your browser';
-      } else {
-        const prompt = $('#promptText').value.trim();
-        const out = await window.MSServer.transform(c.file, c.file.name, { model: m, target, preset: p, prompt }, (s, f) => stage(s, f));
-        blob = out.blob;
-        where = 'on ' + window.MSServer.host;
+      stage('Loading the VAE', 0);
+      if (!c.analysis) {
+        if (!c.analysing || c.analysisError) { showMiniStatus(''); analyse(c); }
+        await c.analysing;
       }
+      const { example } = vaeTargetIndex();
+      const out = await window.MSVae.render(c.id, {
+        target, strength: Number(method('vae').params[p].style_mix), example, iterations: Number($('#vaeQuality').value),
+      }, (s, f) => stage(s === 'Vocoder' ? 'Vocoder (Griffin-Lim)' : s, f));
+      const blob = window.MSWav.toWav(monoBuffer(out.wav, out.sampleRate));
+      state.moved = out;
       if (state.clip !== c) return; // the clip changed while running
-      url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
       const key = takeKey(m, target, p, variant);
       const old = state.takes.find((t) => t.key === key);
       if (old) { URL.revokeObjectURL(old.url); state.takes.splice(state.takes.indexOf(old), 1); }
-      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob, kind: 'live', where, ext, seconds: (performance.now() - t0) / 1000 };
+      const take = { key, clipId: c.id, method: m, target, preset: p, variant, url, blob, kind: 'live', where: 'in your browser', ext: 'wav', seconds: (performance.now() - t0) / 1000 };
       state.takes.unshift(take);
       state.method = m; state.target = target; state.preset = p;
       state.current = take;
@@ -576,48 +630,16 @@
     }
   }
 
-  /* ---------------- server dialog ---------------- */
-  function openServerDialog() {
-    const d = $('#serverDialog');
-    $('#serverUrl').value = window.MSServer.url;
-    $('#serverKey').value = window.MSServer.key;
-    renderServerStatus();
-    d.showModal();
-  }
-
-  function renderServerStatus() {
-    const S = window.MSServer;
-    const chip = $('#serverChip');
-    chip.dataset.status = S.status;
-    const ready = S.health && S.health.models ? Object.values(S.health.models).filter((m) => m.ready).length : 0;
-    $('#serverChipText').textContent = {
-      off: 'GPU server: off', checking: 'GPU server: checking…', error: 'GPU server: unreachable',
-      online: `GPU server: ${ready} model${ready === 1 ? '' : 's'} ready`,
-    }[S.status];
-    const box = $('#serverStatus');
-    if (S.status === 'online') {
-      box.innerHTML = '<p><b>Connected</b> to ' + S.host + '</p><ul>' + Object.entries(S.health.models).map(([id, h]) =>
-        `<li><span class="status ${h.ready ? 'ok' : 'warn'}">${h.ready ? 'ready' : 'not ready'}</span> ${method(id) ? method(id).label : id}${h.detail ? ' · ' + h.detail : ''}${!h.ready && h.reason ? ' · ' + h.reason : ''}</li>`).join('') + '</ul>';
-    } else if (S.status === 'error') {
-      box.innerHTML = `<p class="err">${(S.health && S.health.error) || 'Could not connect.'}</p>`;
-    } else if (S.status === 'checking') {
-      box.textContent = 'Checking…';
-    } else {
-      box.textContent = 'Not connected. The VAE, the MIDI baseline and the gallery work without a server.';
-    }
-    renderMethods();
-    renderRun();
-  }
-
   /* ---------------- events ---------------- */
   let seeking = false;
   function bind() {
     window.addEventListener('hashchange', route);
     $('#fileInput').addEventListener('change', (e) => { loadUpload(e.target.files[0]); e.target.value = ''; });
     const dz = $('#dropzone');
-    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('is-drag'); }));
+    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); if (isLive(state.method)) dz.classList.add('is-drag'); }));
     ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('is-drag'); }));
     dz.addEventListener('drop', (e) => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadUpload(f); });
+    $('#dropNoteVae').addEventListener('click', () => selectMethod('vae'));
     $('#clipClear').addEventListener('click', clearClip);
     $('#runBtn').addEventListener('click', run);
     $('#playBtn').addEventListener('click', async () => { if (state.owner !== 'studio') { await listen(); } player.toggle(); });
@@ -627,13 +649,6 @@
     seek.addEventListener('change', () => { seeking = false; });
     $('#vaeStyle').addEventListener('change', syncSelection);
     $('#vaeQuality').addEventListener('change', syncSelection);
-    $('#serverChip').addEventListener('click', openServerDialog);
-    $('#serverConnect').addEventListener('click', async () => {
-      await window.MSServer.connect($('#serverUrl').value, $('#serverKey').value);
-    });
-    $('#serverDisconnect').addEventListener('click', () => window.MSServer.disconnect());
-    window.MSServer.onChange(renderServerStatus);
-    $('#colabLink').href = CFG.colab;
     $$('[data-repo]').forEach((a) => { a.href = repoUrl(a.dataset.repo); a.target = '_blank'; a.rel = 'noopener'; });
 
     player.on('state', (s) => renderTransport(s));
@@ -657,11 +672,6 @@
     requestAnimationFrame(meter);
   }
 
-  /* Re-check the server every 20 s while connected (models load slowly). */
-  function poll() {
-    setInterval(() => { if (window.MSServer.url && !state.busy) window.MSServer.check(); }, 20000);
-  }
-
   async function loadJson(url) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(url + ': ' + r.status);
@@ -673,27 +683,24 @@
     buildMethods();
     bind();
     route();
+    renderMethods();
     renderRun();
     renderAB();
     applyTheme();
-    const [manifest, metrics, meta] = await Promise.allSettled([
-      loadJson('demo/manifest.json' + QS), loadJson('demo/metrics.json' + QS), loadJson('models/vae/vae_meta.json' + QS),
+    const [manifest, meta] = await Promise.allSettled([
+      loadJson('demo/manifest.json' + QS), loadJson('models/vae/vae_meta.json' + QS),
     ]);
     state.manifest = manifest.status === 'fulfilled' ? manifest.value : null;
-    state.metrics = metrics.status === 'fulfilled' ? metrics.value : null;
     state.vaeMeta = meta.status === 'fulfilled' ? meta.value : null;
     if (!state.manifest && location.protocol === 'file:') toast('Serve the site over http (python -m http.server in site/) to load the demo and the models.', 8000);
     buildDemoChips();
     renderMap();
     window.MSViews.init({
-      manifest: state.manifest, metrics: state.metrics, cfg: CFG, player,
+      manifest: state.manifest, cfg: CFG, player,
       owner: () => state.owner, onOwn: (o) => { state.owner = o; },
     });
-    renderServerStatus();
-    if (window.MSServer.url) window.MSServer.check();
-    poll();
     requestAnimationFrame(meter);
-    window.MSDebug = { state, player };
+    window.MSDebug = { state, player, selectMethod };
   }
 
   init();

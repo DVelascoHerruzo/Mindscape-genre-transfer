@@ -1,4 +1,4 @@
-"""Mindscape model server: runs the GPU models for the static website (docs/CONSTITUTION.md §4.2).
+"""Mindscape model server: runs the GPU models for the static website (docs/engineering/CONSTITUTION.md §4.2).
 
     uvicorn server.app:app --host 0.0.0.0 --port 8000          # from the repository root
 
@@ -25,6 +25,13 @@ import threading
 import time
 import traceback
 from pathlib import Path
+
+try:  # use the operating system's certificate store for model downloads (needed behind TLS-inspecting networks)
+    import truststore
+
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
 
 import yaml
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -74,7 +81,7 @@ def make_backend(model_id):
 
     mocks = {m.strip() for m in os.environ.get("MINDSCAPE_MOCK", "").split(",") if m.strip()}
     settings = dict(PRESETS.get(model_id) or {})
-    settings.setdefault("captions", PRESETS.get("captions", {}))
+    settings.setdefault("captions", PRESETS.get("captions") or CONFIG.get("captions", {}))
     settings.setdefault("seconds", PRESETS.get("seconds", 30))
     if model_id in mocks:
         return MockBackend(model_id, settings, CONFIG)
@@ -115,7 +122,7 @@ TASKS = queue.Queue()
 
 def public(job):
     out = {k: job[k] for k in ("id", "status", "stage", "progress", "params") if k in job}
-    for k in ("error", "seconds"):
+    for k in ("error", "seconds", "detail"):
         if job.get(k) is not None:
             out[k] = job[k]
     if job["status"] == "queued":
@@ -140,10 +147,13 @@ def worker():
             job["stage"], job["progress"] = stage, max(0.0, min(1.0, float(fraction)))
 
         p = job["params"]
+        backend = BACKENDS[p["model"]]
+        backend.detail_last = None  # what this job used (e.g. the LoRA adapter), if the backend reports it
         try:
-            out = BACKENDS[p["model"]].transform(job["input"], job["dir"], p["target"], p["strength"], p["preset"],
-                                                 p.get("prompt"), p.get("seed"), progress)
-            job.update(output=Path(out), status="done", stage="Done", progress=1.0, seconds=round(time.time() - started, 1))
+            out = backend.transform(job["input"], job["dir"], p["target"], p["strength"], p["preset"],
+                                    p.get("prompt"), p.get("seed"), progress)
+            job.update(output=Path(out), status="done", stage="Done", progress=1.0, seconds=round(time.time() - started, 1),
+                       detail=backend.detail_last)
         except Exception as err:
             traceback.print_exc()
             job.update(status="error", error=str(err) or err.__class__.__name__, stage="Failed")

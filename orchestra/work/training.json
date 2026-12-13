@@ -1,0 +1,57 @@
+[
+ {
+  "size": "tiny",
+  "step": 300,
+  "val_loss": 3.093
+ },
+ {
+  "size": "deep",
+  "step": 300,
+  "val_loss": 3.063
+ },
+ {
+  "size": "wide",
+  "step": 300,
+  "val_loss": 2.793
+ },
+ {
+  "size": "big",
+  "step": 300,
+  "val_loss": 2.84
+ },
+ {
+  "size": "wide",
+  "step": 900,
+  "val_loss": 2.153
+ },
+ {
+  "size": "big",
+  "step": 900,
+  "val_loss": 2.148
+ },
+ {
+  "size": "big",
+  "step": 3000,
+  "val_loss": 1.384
+ },
+ {
+  "size": "big",
+  "step": 4000,
+  "val_loss": 1.262
+ },
+ {
+  "size": "big",
+  "step": 5000,
+  "val_loss": 1.056
+ },
+ {
+  "size": "big",
+  "step": 6000,
+  "val_loss": 0.952
+ },
+ {
+  "size": "big",
+  "step": 7000,
+  "val_loss": 0.862
+ }
+]

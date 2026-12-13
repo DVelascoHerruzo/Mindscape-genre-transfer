@@ -30,3 +30,16 @@ Thumbs.db
 desktop.ini
 .vscode/
 *.tmp
+
+# ACE-Step 1.5 writes timing estimates to ./.cache when the server runs from the repo root
+.cache/
+
+# Presentation build tools and Office lock files
+node_modules/
+~$*
+
+# The presentation lives in Canva and on each person's machine, not in git
+presentation/
+*.pptx
+*.ppt
+*.key

@@ -1,10 +1,9 @@
-/* Single source of truth for genres, methods and strength presets (docs/CONSTITUTION.md §3).
+/* Single source of truth for genres, models, strength presets and captions (docs/engineering/CONSTITUTION.md §3).
    Everything after "window.MS_CONFIG =" must stay strict JSON: server/app.py and
    scripts/check_site.py parse this file. No comments, single quotes or trailing commas inside. */
 window.MS_CONFIG = {
   "version": 2,
   "repo": "https://github.com/DVelascoHerruzo/Mindscape-genre-transfer",
-  "colab": "https://colab.research.google.com/github/DVelascoHerruzo/Mindscape-genre-transfer/blob/prod/server/colab/Mindscape_model_server.ipynb",
   "limits": { "max_seconds": 30, "max_mb": 20 },
   "original": { "label": "Original", "palette": "green", "accent": "#2ee59d" },
   "genres": [
@@ -13,6 +12,12 @@ window.MS_CONFIG = {
     { "id": "metal", "label": "Metal", "palette": "metal", "accent": "#ff3b3b", "keywords": ["metal", "heavy", "distorted", "distortion", "guitar", "rock", "thrash", "shred"] },
     { "id": "pop", "label": "Pop", "palette": "pop", "accent": "#ff5fae", "keywords": ["pop", "radio", "catchy", "synth", "dance", "upbeat", "chart"] }
   ],
+  "captions": {
+    "classical": "classical music, orchestral strings and piano, concert hall, no drums",
+    "jazz": "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums",
+    "metal": "heavy metal, distorted electric guitars, fast double kick drums, aggressive",
+    "pop": "modern pop, catchy, punchy drums, bright synths and bass, polished production"
+  },
   "presets": [
     { "id": "subtle", "label": "Subtle", "strength": 0.4 },
     { "id": "balanced", "label": "Balanced", "strength": 0.7 },
@@ -21,7 +26,7 @@ window.MS_CONFIG = {
   "methods": [
     {
       "id": "vae",
-      "label": "Mindscape VAE",
+      "label": "VAE",
       "short": "VAE",
       "kind": "model",
       "tagline": "Our content/style VAE, trained from scratch",
@@ -33,7 +38,7 @@ window.MS_CONFIG = {
       "label": "ACE-Step 1.5 + LoRA",
       "short": "ACE-Step",
       "kind": "model",
-      "tagline": "Latent diffusion transformer, fine-tuned with genre LoRAs",
+      "tagline": "Latent diffusion, fine-tuned with genre LoRAs · the team's examples",
       "runs": ["server", "gallery"],
       "params": { "subtle": { "audio_cover_strength": 0.6 }, "balanced": { "audio_cover_strength": 0.4 }, "bold": { "audio_cover_strength": 0.2 } }
     },
@@ -42,18 +47,20 @@ window.MS_CONFIG = {
       "label": "MusicGen",
       "short": "MusicGen",
       "kind": "model",
-      "tagline": "Autoregressive transformer with melody conditioning",
+      "tagline": "Melody-conditioned transformer · the team's examples",
       "runs": ["server", "gallery"],
       "params": { "subtle": { "guidance_scale": 2.0 }, "balanced": { "guidance_scale": 3.0 }, "bold": { "guidance_scale": 4.5 } }
     },
     {
-      "id": "midi",
-      "label": "MIDI baseline",
-      "short": "MIDI",
-      "kind": "baseline",
-      "tagline": "Transcribe, re-arrange, re-render (pretrained parts, not trained by us)",
-      "runs": ["browser"],
-      "params": { "subtle": { "recipe": "subtle" }, "balanced": { "recipe": "balanced" }, "bold": { "recipe": "bold" } }
+      "id": "orchestra-gpt",
+      "label": "Orchestra GPT",
+      "short": "Orchestra GPT",
+      "kind": "model",
+      "tagline": "Our GPT writes an orchestra around the melody · goes to Classical",
+      "runs": ["gallery"],
+      "targets": ["classical"],
+      "needs": "a clear melody (the singer, or the lead instrument)",
+      "params": {}
     }
   ]
 };

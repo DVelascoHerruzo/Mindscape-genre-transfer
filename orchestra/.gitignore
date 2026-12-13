@@ -1,0 +1,12 @@
+# songs, orchestra versions, data and the trained model stay out of git (see README: they are in orchestra_extras.zip)
+songs/
+output/
+work/*
+!work/training.json
+!work/test.json
+*_full.ipynb
+*.zip
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/

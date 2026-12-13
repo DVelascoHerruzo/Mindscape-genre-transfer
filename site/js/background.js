@@ -1,7 +1,7 @@
 /* Mindscape background: a calm, slowly drifting light field that breathes with the audio.
    Drawn at reduced resolution on a canvas and softened with a CSS blur.
    MSBackground.setPalette(name) · MSBackground.setLevel(0..1). Palettes follow the genre
-   themes in docs/CONSTITUTION.md §2 (green = original). */
+   themes in docs/engineering/CONSTITUTION.md §2 (green = original). */
 (function () {
   'use strict';
 
