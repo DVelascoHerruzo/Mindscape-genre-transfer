@@ -28,6 +28,7 @@
   --series-1: #338ced;   /* VAE */
   --series-2: #e76624;   /* ACE-Step + LoRA */
   --series-3: #00a888;   /* MusicGen */
+  --series-4: #b07ae8;   /* Orchestra GPT */
   --neutral: #8b908d;    /* baseline, unchanged source, references */
 
   --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -107,12 +108,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.015em; color: var(--text); }
 }
 .nav a:hover { color: var(--text); }
 .nav a[aria-current="page"] { background: var(--surface-3); color: var(--text); }
-.server-chip { justify-self: end; max-width: 100%; }
-.server-chip span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.server-chip .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
-.server-chip[data-status="online"] .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(126, 226, 184, 0.16); }
-.server-chip[data-status="checking"] .dot { background: var(--warn); animation: pulse 1.2s ease-in-out infinite; }
-.server-chip[data-status="error"] .dot { background: var(--err); }
+
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* ---------- Layout ---------- */
@@ -190,6 +186,7 @@ button.chip:hover { background: var(--surface-2); color: var(--text); }
 .swatch.s1 { background: var(--series-1); }
 .swatch.s2 { background: var(--series-2); }
 .swatch.s3 { background: var(--series-3); }
+.swatch.s4 { background: var(--series-4); }
 .segmented {
   display: inline-flex; padding: 3px; gap: 2px;
   border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line);
@@ -239,6 +236,9 @@ button.chip:hover { background: var(--surface-2); color: var(--text); }
 .drop-t { font-size: 14px; color: var(--text); }
 .drop-t u { text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .drop-s { font-size: 12px; color: var(--text-3); }
+#dropzone.is-off .drop { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+.drop-note { margin: 0; }
+.linkish { padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; }
 .demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .clip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .clip-name { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
@@ -272,6 +272,8 @@ button.chip:hover { background: var(--surface-2); color: var(--text); }
 .wheel .lbl-inner { font-size: 12.5px; }
 .wheel .sel-arc { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; transition: stroke 0.4s; }
 .wheel .preset-arc { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 3; stroke-linecap: round; }
+.wheel .is-off { opacity: 0.22; transition: opacity 0.3s; }
+.wheel .ring-inner.is-off .seg { cursor: not-allowed; }
 .wheel .knob { cursor: pointer; outline: none; }
 .wheel .knob-body { fill: #0c0e0d; stroke: var(--line-2); stroke-width: 1; transition: stroke 0.2s; }
 .wheel .knob:hover .knob-body { stroke: rgba(255, 255, 255, 0.35); }
@@ -536,27 +538,8 @@ table.heat td { padding: 10px 4px; border: 0; border-radius: 6px; text-align: ce
 .viz-tip.is-on { opacity: 1; }
 
 /* =====================================================================
-   Dialog, toast, tab bar
+   Toast, tab bar
    ===================================================================== */
-.dialog {
-  width: min(92vw, 500px); padding: 0; border-radius: var(--radius);
-  background: var(--surface-solid); color: var(--text);
-  border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-}
-.dialog::backdrop { background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.dialog form { display: grid; gap: 14px; padding: 22px; }
-.dialog h2 { margin: 0; font-size: 18px; }
-.dialog-sub { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
-.server-status { min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; color: var(--text-2); }
-.server-status p { margin: 0; }
-.server-status ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.server-status .err { color: var(--err); }
-.route-pane { display: grid; gap: 14px; }
-.route-pane[hidden] { display: none; }
-.route-seg { justify-self: start; flex-wrap: wrap; }
-.route-facts { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
-.field > span a, .dialog-sub a { color: var(--text); }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .toast {
   position: fixed; left: 50%; bottom: 24px; z-index: 80;
   width: max-content; max-width: min(92vw, 520px);
@@ -580,7 +563,6 @@ table.heat td { padding: 10px 4px; border: 0; border-radius: 6px; text-align: ce
 @media (max-width: 759px) {
   .topbar { grid-template-columns: auto minmax(0, 1fr); height: 54px; padding: 0 14px; }
   .nav { display: none; }
-  .server-chip { padding: 5px 10px; font-size: 12px; }
   main { padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
   .card { padding: 16px; }
   .wheel-wrap { width: min(100%, 360px); }

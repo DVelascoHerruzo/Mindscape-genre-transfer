@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mindscape · Genre transfer with three models</title>
-  <meta name="description" content="Upload a piece of music and hear it in another genre with three models: our own content/style VAE (runs in your browser), ACE-Step 1.5 + LoRA and MusicGen. Advanced AI group project on music style transfer.">
+  <title>Mindscape · Genre transfer, four approaches</title>
+  <meta name="description" content="Hear a piece of music in another genre: our own content/style VAE runs in your browser, next to the team's examples from ACE-Step 1.5 + LoRA and MusicGen, and an orchestra GPT trained from scratch. Advanced AI group project on music style transfer.">
   <meta name="theme-color" content="#050706">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='none' stroke='%232ee59d' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%232ee59d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +21,7 @@
     <a class="brand" href="#studio" aria-label="Mindscape, home">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Mindscape</span>
-      <span class="brand-sub">genre transfer · 3 models</span>
+      <span class="brand-sub">genre transfer · 4 approaches</span>
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#studio" data-nav="studio">Studio</a>
@@ -30,9 +30,6 @@
       <a href="#results" data-nav="results">Results</a>
       <a href="#about" data-nav="about">About</a>
     </nav>
-    <button class="chip server-chip" id="serverChip" type="button" aria-haspopup="dialog" title="Where ACE-Step and MusicGen run">
-      <span class="dot" aria-hidden="true"></span><span id="serverChipText">Models: Hugging Face</span>
-    </button>
   </header>
 
   <main id="main">
@@ -47,9 +44,10 @@
             <label class="drop" for="fileInput">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
               <span class="drop-t">Drop an MP3 or WAV, or <u>browse</u></span>
-              <span class="drop-s">The first 30 s are used · instrumental works best</span>
+              <span class="drop-s">For the VAE · the first 30 s are used · instrumental works best</span>
             </label>
             <input type="file" id="fileInput" accept="audio/*" class="sr">
+            <p class="fine drop-note" id="dropNote" hidden>ACE-Step and MusicGen need a GPU, so the site plays the examples the team rendered with them on the demo clips below. To transform your own clip, <button type="button" class="linkish" id="dropNoteVae">switch to the VAE</button>.</p>
             <p class="eyebrow eyebrow-sub">Or start from a demo clip</p>
             <div class="demo-chips" id="demoChips" role="radiogroup" aria-label="Demo clips"></div>
           </div>
@@ -110,8 +108,8 @@
         <!-- Method & output -->
         <div class="col col-methods">
           <div class="card">
-            <p class="eyebrow">3 · Method</p>
-            <div class="methods" id="methods" role="radiogroup" aria-label="Method"></div>
+            <p class="eyebrow">3 · Model</p>
+            <div class="methods" id="methods" role="radiogroup" aria-label="Model"></div>
             <div class="method-opts" id="optsVae">
               <label class="field"><span>Target style</span>
                 <select id="vaeStyle">
@@ -126,24 +124,14 @@
                 </select>
               </label>
             </div>
-            <div class="method-opts" id="optsPrompt" hidden>
-              <div class="field"><span id="routeLabel">Run on</span>
-                <div class="segmented small route-seg" id="routeSeg" role="radiogroup" aria-labelledby="routeLabel">
-                  <button type="button" role="radio" data-route="hf" aria-checked="true">Hugging Face (free)</button>
-                  <button type="button" role="radio" data-route="server" aria-checked="false">GPU server</button>
-                </div>
-              </div>
-              <p class="fine" id="routeNote"></p>
-              <label class="field"><span>Describe the style (optional)</span>
-                <input type="text" id="promptText" maxlength="200" placeholder="e.g. with brushed drums and a muted trumpet">
-              </label>
-              <p class="fine">Added to the genre caption that ACE-Step and MusicGen are given.</p>
+            <div class="method-opts" id="optsExamples" hidden>
+              <p class="fine">Turn the outer ring: each genre plays the example the team rendered with this model, and the clip's own genre plays the original. One example per direction, so the strength ring does not apply. The takes list also has a real clip of the target genre to compare with.</p>
             </div>
           </div>
 
           <div class="card">
             <p class="eyebrow">4 · Takes</p>
-            <ul class="takes" id="takes"><li class="takes-empty">Pick a clip, a genre and a method, then press Transform. Demo clips come with the team's pre-rendered outputs.</li></ul>
+            <ul class="takes" id="takes"><li class="takes-empty">Pick a demo clip (or upload one for the VAE), a genre and a model. ACE-Step and MusicGen play the team's examples.</li></ul>
           </div>
 
           <div class="card" id="mapCard">
@@ -154,22 +142,22 @@
           </div>
         </div>
       </div>
-      <p class="privacy" id="privacy"></p>
+      <p class="privacy" id="privacy">Nothing you upload leaves this device: the VAE runs in your browser. The ACE-Step + LoRA and MusicGen takes are examples the team rendered on the four demo clips.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
     <section class="view page" id="view-compare" data-view="compare" aria-labelledby="compareTitle" hidden>
       <header class="page-head">
-        <p class="eyebrow">Gallery · same inputs, three models</p>
+        <p class="eyebrow">Gallery · same inputs, three audio models</p>
         <h1 id="compareTitle">Compare the models side by side</h1>
-        <p class="lede">Four 29-second excerpts, one per genre, each sent to the three other genres by every model, next to a real clip of the target genre. Playback keeps its place when you switch, so you hear the same moment.</p>
+        <p class="lede">Four 29-second excerpts, one per genre, each sent to the three other genres by our VAE and by the team's ACE-Step + LoRA and MusicGen runs, next to a real clip of the target genre. Playback keeps its place when you switch, so you hear the same moment.</p>
       </header>
       <div class="compare-bar">
         <div class="segmented" role="radiogroup" aria-label="Source clip" id="compareSources"></div>
         <button class="btn btn-ghost" id="compareSourcePlay" type="button" aria-pressed="false">▶ Source</button>
       </div>
       <div class="compare-grid" id="compareGrid"></div>
-      <p class="fine compare-note">Numbers under each output: <b>notes kept</b> = chroma similarity with the source (1 = same notes over time, 0.04 = unrelated pieces); <b>sounds like</b> = CLAP zero-shot probability of the target genre (an independent judge, right on 7 of the 8 real clips). One clip per direction: listen, don't over-read small differences.</p>
+      <p class="fine compare-note">One clip per direction, so this is for listening, not for ranking. The real clip is a different piece of the target genre: it shows what the genre sounds like, not what the output should be. The orchestra GPT works on pop songs with a singer, so it is not in this grid (see <a href="#models">Models</a>).</p>
       <p class="fine" id="compareCredit"></p>
     </section>
 
@@ -177,8 +165,8 @@
     <section class="view page" id="view-models" data-view="models" aria-labelledby="modelsTitle" hidden>
       <header class="page-head">
         <p class="eyebrow">Architectures · data · training</p>
-        <h1 id="modelsTitle">Three ways to change a genre</h1>
-        <p class="lede">A model we designed and trained from scratch, a large diffusion model we fine-tuned, and an autoregressive model conditioned on the melody, plus a symbolic baseline. All share the same four genres: classical, jazz, metal and pop.</p>
+        <h1 id="modelsTitle">Four ways to change a genre</h1>
+        <p class="lede">Two models we designed and trained from scratch, one on spectrograms (the VAE) and one on notes (the orchestra GPT), a large diffusion model the team fine-tuned with LoRA, and an autoregressive model conditioned on the melody. The three audio models share four genres: classical, jazz, metal and pop. The orchestra GPT does one direction, pop → classical orchestra.</p>
       </header>
 
       <article class="model-article card" id="m-vae">
@@ -198,7 +186,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <div><dt>Audio</dt><dd>44.1 kHz · 128 mels · hop 512 (BigVGAN's settings)</dd></div>
           <div><dt>Training crops</dt><dd>256 frames ≈ 3 s, genre-balanced</dd></div>
           <div><dt>Paired training</dt><dd>half the examples are the same notes re-played on another genre's instruments</dd></div>
-          <div><dt>Vocoder</dt><dd>Griffin-Lim in the browser; BigVGAN v2 on the server if downloaded</dd></div>
+          <div><dt>Vocoder</dt><dd>Griffin-Lim, in the browser (the Python code can also use BigVGAN v2)</dd></div>
           <div><dt>In the browser</dt><dd>ONNX encoder + decoder, mel and Griffin-Lim ported to JavaScript and checked against PyTorch (mel error &lt; 10<sup>−3</sup>)</dd></div>
         </dl>
         <h3>Data and preprocessing</h3>
@@ -225,16 +213,15 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="model-title">
           <span class="swatch s2" aria-hidden="true"></span>
           <h2>ACE-Step 1.5 + LoRA <small>fine-tuned by the team</small></h2>
-          <span class="chip chip-static">Hugging Face · GPU server · gallery</span>
+          <span class="chip chip-static">team examples</span>
         </div>
         <p>An open latent diffusion transformer (≈2 B-parameter DiT; MIT licence) that works on 48 kHz stereo audio compressed to 64-dimensional latents at 25 Hz, with a flow objective distilled to about 8 sampling steps (turbo). Its <em>Cover</em> task re-renders a source recording from a caption; <code>audio_cover_strength</code> sets how closely it follows the source (1.0 = keep the structure; its documentation suggests 0.2 for style transfer).</p>
         <p>We fine-tune it with <b>LoRA</b>: small low-rank matrices added to the frozen weights (Hu et al., 2022), trained on genre clips so that the caption "jazz" means <em>our</em> jazz. The literature calls LoRA for audio-to-audio transfer promising but unproven, which is why we measure it.</p>
         <dl class="facts">
-          <div><dt>Strength presets</dt><dd>audio_cover_strength 0.6 / 0.4 / 0.2; on the GPU server also cover_noise_strength 0.4 / 0.3 / 0.2 (how much of the source the generation starts from)</dd></div>
-          <div><dt>Adapters</dt><dd>PEFT folders, one per genre or shared; loaded on the server</dd></div>
-          <div><dt>In the Studio</dt><dd>on Hugging Face: the public ACE-Step 1.5 Space, base turbo model (no LoRA); on the team's GPU server: with the LoRA when configured</dd></div>
-          <div><dt>Data</dt><dd>the diffusion track uses GTZAN audio (<code>model/README.md</code>)</dd></div>
-          <div><dt>Gallery settings</dt><dd>not stored with the files</dd></div>
+          <div><dt>Adapters</dt><dd>LoRA (PEFT) on the frozen DiT, trained by the team on genre clips</dd></div>
+          <div><dt>Data</dt><dd>GTZAN audio, the same collection the demo clips come from</dd></div>
+          <div><dt>In the Studio</dt><dd>12 examples rendered by the team (4 demo clips × 3 targets). It needs a GPU, so the site plays them rather than running the model</dd></div>
+          <div><dt>Settings and scores</dt><dd>in the team's ACE-Step notebook; not stored with the audio files</dd></div>
         </dl>
       </article>
 
@@ -242,29 +229,41 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="model-title">
           <span class="swatch s3" aria-hidden="true"></span>
           <h2>MusicGen <small>melody-conditioned</small></h2>
-          <span class="chip chip-static">Hugging Face · GPU server · gallery</span>
+          <span class="chip chip-static">team examples</span>
         </div>
         <p>A single-stage autoregressive transformer that predicts EnCodec codec tokens (32 kHz) from a text description (Copet et al., 2023). MusicGen-Melody also conditions on the <b>chromagram</b> of a reference recording, so the output re-plays the upload's melody and harmony in the genre the text asks for. It does not "edit" the recording: it composes a new performance around the extracted melody.</p>
         <dl class="facts">
-          <div><dt>Strength presets</dt><dd>classifier-free guidance 2.0 / 3.0 / 4.5</dd></div>
-          <div><dt>Server checkpoint</dt><dd>facebook/musicgen-melody</dd></div>
-          <div><dt>On Hugging Face</dt><dd>Meta's public MusicGen Space: musicgen-stereo-melody, first 15 s, guidance fixed at 3.0</dd></div>
+          <div><dt>Checkpoint</dt><dd>facebook/musicgen-melody</dd></div>
           <div><dt>Licence</dt><dd>code MIT, <b>weights CC BY-NC 4.0</b> (non-commercial)</dd></div>
-          <div><dt>Gallery settings</dt><dd>rendered by the team; settings not stored with the files</dd></div>
+          <div><dt>In the Studio</dt><dd>12 examples rendered by the team (4 demo clips × 3 targets), played as they are</dd></div>
+          <div><dt>Settings and scores</dt><dd>in the team's MusicGen notebook; not stored with the audio files</dd></div>
         </dl>
       </article>
 
-      <article class="model-article card" id="m-midi">
+      <article class="model-article card" id="m-orch">
         <div class="model-title">
-          <span class="swatch s0" aria-hidden="true"></span>
-          <h2>MIDI baseline <small>pretrained parts, not trained by us</small></h2>
-          <span class="chip chip-static">runs in your browser</span>
+          <span class="swatch s4" aria-hidden="true"></span>
+          <h2>Orchestra GPT <small>ours, trained from scratch on notes</small></h2>
+          <span class="chip chip-static">notebook · audio on request</span>
         </div>
-        <p>A symbolic route for comparison: <b>Basic Pitch</b> (Spotify) transcribes the clip to MIDI; our analysis finds beats, key, chords and melody; a recipe per genre writes new parts on the song's beat grid (with <b>Magenta</b> Coconet, DrumsRNN, GrooVAE and ImprovRNN at Bold); a soundfont renders it back to audio. It changes the arrangement completely but loses the original sound.</p>
+        <p>A pop song goes in; a classical orchestra arrangement comes out. There is no dataset of "pop song → orchestra version", but every orchestral score contains its own tune and chords. So we take the tune and chords out of real scores and train a small GPT to write the orchestra back (self-supervised). For a song, pretrained tools read the singer, the chords and the band, simple rules place the flute, strings and harp, and the GPT writes the rest of the orchestra.</p>
+        <pre class="diagram" aria-label="Diagram of the orchestra pipeline">song ─► Demucs (singer | band) ─► Basic Pitch (notes) ─► librosa (beats, one chord per bar)
+      ─► flute = melody · strings = held chords · harp = the band's notes
+      ─► GPT: 4 chords + tune + the 2 bars before ─► next 2 bars, 16 candidates, keep the one closest to the band
+      ─► FluidSynth ─► audio</pre>
         <dl class="facts">
-          <div><dt>Strength presets</dt><dd>Subtle re-orchestrates the transcription · Balanced keeps the melody over a new accompaniment · Bold adds the Magenta parts</dd></div>
-          <div><dt>Licences</dt><dd>Basic Pitch and Magenta.js Apache-2.0 · FluidR3_GM soundfont CC BY 3.0</dd></div>
+          <div><dt>Model</dt><dd>GPT-2, 4 layers × 256 wide, 3.47 M parameters, trained from scratch</dd></div>
+          <div><dt>Data</dt><dd>986 orchestral pieces kept from 4,796 classical MIDI files (drengskapur/midi-classical-music, MIT)</dd></div>
+          <div><dt>Splits</dt><dd>888 / 49 / 49 pieces → 61,158 / 2,751 / 3,728 two-bar examples</dd></div>
+          <div><dt>Training</dt><dd>about 80 minutes on a laptop (Apple M3); still improving when stopped</dd></div>
         </dl>
+        <h3>Model choice and training</h3>
+        <ul class="ticks">
+          <li><b>Size by successive halving</b> on validation loss: 4 sizes to step 300 (tiny 3.093, deep 3.063, wide 2.793, big 2.840), the best 2 to step 900 (wide 2.153, big 2.148), then big alone to step 3000.</li>
+          <li><b>Tune first, then memory.</b> Training both at once made the model copy its memory: it kept 0.28 of the tune with the right tune and 0.21 with a wrong one. Tune first, then memory: 0.96 vs 0.22, so it really follows the tune.</li>
+          <li><b>By ear</b>: one lead instrument, hold repeated notes, take the loudest voice (31 big leaps became 1), and a flute instead of an oboe (82% of the oboe's energy sits at 1–2 kHz, against 8% for the flute).</li>
+        </ul>
+        <p class="fine">It needs one clear singer, misses 15–20% of the sung notes, knows only major and minor chords on a 4/4 grid, and remembers about 2 bars. The pop songs it was tested on are copyrighted, so their orchestra versions are not published here. Source: <a data-repo="orchestra/README.md">orchestra/</a>, <a data-repo="orchestra/music_to_orchestra.ipynb">the notebook</a> and <a data-repo="orchestra/LIMITATIONS.md">LIMITATIONS.md</a>.</p>
       </article>
     </section>
 
@@ -272,33 +271,9 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
     <section class="view page" id="view-results" data-view="results" aria-labelledby="resultsTitle" hidden>
       <header class="page-head">
         <p class="eyebrow">Evaluation</p>
-        <h1 id="resultsTitle">How well does each model change the genre and keep the piece?</h1>
-        <p class="lede">Two things pull against each other: sounding like the target genre, and still being the same piece. We measure both on the 12 gallery directions with judges that none of the models were tuned on, next to an unchanged input (the floor) and a real clip of the target genre (the ceiling for genre).</p>
+        <h1 id="resultsTitle">What the models we trained achieve</h1>
+        <p class="lede">Two things pull against each other: sounding like the new style, and still being the same piece. Each model we trained is scored on music it never saw, next to a floor (do nothing, or a simple rule) and a ceiling (real music). ACE-Step + LoRA and MusicGen were evaluated in the team's notebooks.</p>
       </header>
-      <div class="tiles" id="tiles"></div>
-      <div class="card viz-card">
-        <h2 class="viz-title">Notes kept vs target genre, one dot per output (12 per model)</h2>
-        <div class="legend" id="scatterLegend"></div>
-        <div id="scatter" class="scatter-host"></div>
-        <p class="fine">x: chroma similarity with the source · y: CLAP zero-shot P(target genre). Large rings = each model's mean. Gray: the unchanged source (x = 1) and the real target-genre clips (the references). One clip per direction, so this is illustrative, not a significance test.</p>
-      </div>
-      <div class="card viz-card">
-        <div class="viz-head">
-          <h2 class="viz-title" id="heatTitle">Per direction</h2>
-          <div class="segmented small" role="radiogroup" aria-label="Metric" id="heatMetric">
-            <button type="button" role="radio" data-metric="hm" aria-checked="true">Combined</button>
-            <button type="button" role="radio" data-metric="clap_target" aria-checked="false">Sounds like target</button>
-            <button type="button" role="radio" data-metric="chroma" aria-checked="false">Notes kept</button>
-          </div>
-        </div>
-        <div class="heat-grid" id="heatGrid"></div>
-        <p class="fine">Combined = harmonic mean of CLAP P(target) and chroma, the same kind of rule the VAE was tuned with. Rows are the source genre, columns the target.</p>
-      </div>
-      <details class="card table-view">
-        <summary>Table view: every output and judge score</summary>
-        <div class="table-wrap" id="metricsTable"></div>
-      </details>
-
       <div class="card">
         <h2>The VAE's own evaluation (held-out pieces, 12 directions)</h2>
         <p>Headline: mean over the 12 directions of harmonic_mean(judge, chroma) with one real piece's style. The first judge was fixed before scoring; the second, blur-robust judge was added afterwards because the decoder's blur hides classical timbre from the first. Source: <code>model/README.md</code>.</p>
@@ -316,12 +291,30 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
       </div>
 
       <div class="card">
+        <h2>The orchestra GPT on unseen classical music (test split)</h2>
+        <p>50 two-bar excerpts from test pieces nobody trained on. Three "composers" get the same bars before, 4 chords and the tune: the real composer (Mozart, Handel, …), a simple rule (tune on violins and flute, the chord held below) and our GPT. Source: <code>orchestra/work/test.json</code>, <code>orchestra/orchestra/evaluate.py</code>.</p>
+        <div class="table-wrap"><table class="num">
+          <thead><tr><th></th><th>Real composer</th><th>Simple rule</th><th>Our GPT</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Tune kept</th><td>1.000</td><td>1.000</td><td>0.949</td></tr>
+            <tr><th scope="row">Notes that fit the chord</th><td>0.749</td><td>0.881</td><td>0.747</td></tr>
+            <tr><th scope="row">Silence</th><td>0.122</td><td>0.010</td><td>0.134</td></tr>
+            <tr><th scope="row">Notes per beat</th><td>6.79</td><td>4.85</td><td>7.80</td></tr>
+            <tr><th scope="row">Share of strings</th><td>0.711</td><td>0.675</td><td>0.720</td></tr>
+            <tr><th scope="row">Share of brass</th><td>0.047</td><td>0.000</td><td>0.038</td></tr>
+            <tr><th scope="row">Share of winds</th><td>0.242</td><td>0.325</td><td>0.242</td></tr>
+          </tbody>
+        </table></div>
+        <p class="fine">The GPT keeps 95% of the tune and lands next to the real composers on chord fit, silence and instrument shares, where the rule is too tidy (it never rests and has no brass). Test loss 0.981. In this test the model sees the real bars before each excerpt, which makes it a little easier; for songs there is no correct answer, so the team chose by ear.</p>
+      </div>
+
+      <div class="card">
         <h2>What we can and cannot conclude</h2>
         <ul class="ticks">
-          <li><b>MusicGen</b> moves furthest toward the target genre on the gallery set while keeping about as many notes as the others: it re-composes around the melody.</li>
-          <li><b>The VAE</b> keeps notes at a similar level and moves toward the target less than MusicGen; its sound is limited by the Griffin-Lim vocoder and by training on synthesised audio.</li>
-          <li><b>ACE-Step + LoRA</b> keeps slightly more notes than the others but moves least toward the target at the settings the team used (not stored with the files). On our GPU we found the setting that decides the trade-off: <code>cover_noise_strength</code>, which defaults to 0 (start from noise; notes kept ≈ 0.05). Lowering it from 0.5 to 0.2 took notes kept from 0.78 to 0.28 and the CLAP score from 0.20 to 0.40 (mean of 4 directions, one seed, no LoRA). The server presets use 0.4 / 0.3 / 0.2.</li>
-          <li>Each direction has one clip, the CLAP judge is zero-shot, and nobody has listened blind yet: a listening test is the next step.</li>
+          <li><b>The VAE</b> closes most of the gap between doing nothing and the references on held-out pieces, but its data is synthetic and its vocoder is Griffin-Lim, so it is weaker on real recordings such as the demo clips.</li>
+          <li><b>The orchestra GPT</b> writes orchestra parts that look like real composers' on unseen scores while keeping the tune; on songs it depends on how well the singer is transcribed.</li>
+          <li><b>ACE-Step + LoRA and MusicGen</b> are large pretrained models: they sound like real recordings, but they need a GPU. Their scores are in the team's notebooks; here you can listen to their examples in the <a href="#studio">Studio</a> and <a href="#compare">Compare</a>.</li>
+          <li>Each gallery direction has one clip and nobody has listened blind yet: a listening test is the next step.</li>
         </ul>
       </div>
     </section>
@@ -331,7 +324,7 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
       <header class="page-head">
         <p class="eyebrow">Advanced AI · Group Project II · IE University · 2026</p>
         <h1 id="aboutTitle">Exploring style transfer in music generation</h1>
-        <p class="lede">Our answer to the brief: a system that transfers the style of one genre onto a piece while keeping its structure and melody, built three ways and evaluated side by side.</p>
+        <p class="lede">Our answer to the brief: transfer the style of one genre onto a piece while keeping its structure and melody, built four ways.</p>
       </header>
 
       <div class="card">
@@ -340,10 +333,10 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
           <thead><tr><th>Brief</th><th>Our answer</th></tr></thead>
           <tbody>
             <tr><th scope="row">Literature review: techniques, architectures, tools</th><td><a data-repo="docs/LITERATURE_REVIEW.md">Literature review</a> (84 references), summary below</td></tr>
-            <tr><th scope="row">Collect and preprocess a diverse MIDI/audio dataset</th><td>MusicNet, Kaggle pop MIDI, metal-midi and Lakh jazz MIDI for the VAE; GTZAN audio for the diffusion track (<a href="#models">Models</a>)</td></tr>
-            <tr><th scope="row">Explore, choose and train architectures; tune hyperparameters</th><td>VAE trained from scratch (β, pair rate, steps); ACE-Step fine-tuned with LoRA; MusicGen as a melody-conditioned comparison</td></tr>
-            <tr><th scope="row">Extract style embeddings</th><td>The VAE's style encoder <i>z</i><sub>s</sub> (genre centroids and real-piece examples, shown in the Studio's style map); CLAP embeddings as an independent judge</td></tr>
-            <tr><th scope="row">Apply the extracted style to other compositions</th><td>Style interpolation (VAE), captioned Cover + LoRA (ACE-Step), text + chroma conditioning (MusicGen): try it in the <a href="#studio">Studio</a></td></tr>
+            <tr><th scope="row">Collect and preprocess a diverse MIDI/audio dataset</th><td>MusicNet, Kaggle pop MIDI, metal-midi and Lakh jazz MIDI for the VAE; GTZAN audio for ACE-Step + LoRA; 986 orchestral MIDI pieces for the orchestra GPT (<a href="#models">Models</a>)</td></tr>
+            <tr><th scope="row">Explore, choose and train architectures; tune hyperparameters</th><td>VAE trained from scratch (β, pair rate, steps); orchestra GPT trained from scratch (size by successive halving, training order); ACE-Step fine-tuned with LoRA; MusicGen as a melody-conditioned comparison</td></tr>
+            <tr><th scope="row">Extract style embeddings</th><td>The VAE's style encoder <i>z</i><sub>s</sub> (genre centroids and real-piece examples, shown in the Studio's style map); the orchestra GPT learns the orchestral style from scores, given tune and chords</td></tr>
+            <tr><th scope="row">Apply the extracted style to other compositions</th><td>Style interpolation (VAE, live in the <a href="#studio">Studio</a>), captioned Cover + LoRA (ACE-Step), text + chroma conditioning (MusicGen), tune + chords → orchestra (orchestra GPT)</td></tr>
             <tr><th scope="row">Deliverables: document · code · presentation</th><td><a data-repo="docs">docs/</a> · <a data-repo="">this repository</a> · this site (<a href="#compare">Compare</a> and <a href="#results">Results</a> are made for the presentation)</td></tr>
           </tbody>
         </table></div>
@@ -364,18 +357,18 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
         <div class="card">
           <h2>Ethics, data and licences</h2>
           <ul class="ticks">
-            <li><b>Privacy.</b> The VAE and the MIDI baseline run on your device; nothing is uploaded. ACE-Step and MusicGen send the clip to Hugging Face's public Spaces, or to a server you connect yourself, only when you press Transform; the site says where before each run.</li>
+            <li><b>Privacy.</b> The VAE runs on your device and nothing is uploaded. The ACE-Step and MusicGen takes are files the team rendered beforehand.</li>
             <li><b>Gallery audio</b> comes from the GTZAN genre collection (Tzanetakis &amp; Cook, 2002), used for non-commercial teaching and research; rights stay with the rights holders. We take clips down on request.</li>
-            <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published.</li>
-            <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · BigVGAN MIT (trained partly on MusicNet recordings, disclosed when used).</li>
-            <li><b>Bias.</b> Four Western genres, synthetic training audio for the VAE, a Western-centric CLAP judge: results say little about other music.</li>
+            <li><b>Training data.</b> The VAE's pop, metal and jazz MIDI are arrangements of copyrighted songs: used for training only, never published. The orchestra GPT's test songs are copyrighted too, so their orchestra versions stay out of the site and the repository.</li>
+            <li><b>Model licences.</b> ACE-Step 1.5 MIT · MusicGen weights CC BY-NC 4.0 · Demucs MIT · Basic Pitch Apache-2.0 · classical MIDI dataset MIT.</li>
+            <li><b>Bias.</b> Four Western genres, synthetic training audio for the VAE, Classical and Baroque scores for the orchestra GPT: results say little about other music.</li>
           </ul>
         </div>
       </div>
 
       <div class="card">
         <h2>Credits</h2>
-        <p class="fine">Models and tools: ACE-Step 1.5 (MIT) · MusicGen (Meta; code MIT, weights CC BY-NC 4.0) · LAION-CLAP (judge) · ONNX Runtime Web (MIT) · BigVGAN (NVIDIA, MIT) · Basic Pitch (Spotify, Apache-2.0) · Magenta.js (Google, Apache-2.0) · FluidR3_GM soundfont (CC BY 3.0) · lamejs (LGPL-3.0) · @tonejs/midi (MIT). Data: MusicNet, Kaggle music_midi_dataset, metal-midi.grahamdowney.com, Lakh MIDI, GTZAN. Fonts: Geist (SIL OFL).</p>
+        <p class="fine">Models and tools: ACE-Step 1.5 (MIT) · MusicGen (Meta; code MIT, weights CC BY-NC 4.0) · Hugging Face Transformers GPT-2 (Apache-2.0) · Demucs (MIT) · Basic Pitch (Spotify, Apache-2.0) · librosa (ISC) · FluidSynth (LGPL-2.1) · ONNX Runtime Web (MIT). Data: MusicNet, Kaggle music_midi_dataset, metal-midi.grahamdowney.com, Lakh MIDI, drengskapur/midi-classical-music, GTZAN. Fonts: Geist (SIL OFL).</p>
         <p class="fine">Advanced AI · Group Project II · IE University · 2026 · <a data-repo="">Source code on GitHub</a></p>
       </div>
     </section>
@@ -389,45 +382,6 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
     <a href="#about" data-nav="about">About</a>
   </nav>
 
-  <dialog class="dialog" id="serverDialog" aria-labelledby="serverTitle">
-    <form method="dialog" id="serverForm">
-      <h2 id="serverTitle">Where ACE-Step and MusicGen run</h2>
-      <p class="dialog-sub">Both need a GPU, which GitHub Pages does not have. The VAE and the MIDI baseline always run in your browser.</p>
-      <div class="segmented route-seg" id="dialogRouteSeg" role="radiogroup" aria-label="Run ACE-Step and MusicGen on">
-        <button type="button" role="radio" data-route="hf" aria-checked="true">Hugging Face (free)</button>
-        <button type="button" role="radio" data-route="server" aria-checked="false">Own GPU server</button>
-      </div>
-
-      <div class="route-pane" data-pane="hf">
-        <p class="dialog-sub">The site calls each model's public Hugging Face Space: <a id="hfAceLink" target="_blank" rel="noopener">ACE-Step 1.5</a> and <a id="hfMusicgenLink" target="_blank" rel="noopener">MusicGen</a>. Your clip is sent to Hugging Face. The Spaces share free GPUs with a small daily quota per visitor (one ACE-Step run reserves up to 3 minutes of it). A free Hugging Face token gives you a bigger quota.</p>
-        <ul class="route-facts">
-          <li><b>ACE-Step</b> runs the base model: the team's LoRA only runs on its own GPU server.</li>
-          <li><b>MusicGen</b> runs the stereo melody model on the first 15 s, with fixed guidance, so Subtle / Balanced / Bold sound the same there. Meta's Space refused anonymous calls in our tests: add a token to use it.</li>
-        </ul>
-        <label class="field"><span>Hugging Face token (optional, <a id="hfTokensLink" target="_blank" rel="noopener">create a read-only one</a>)</span><input type="password" id="hfToken" placeholder="hf_…" autocomplete="off" spellcheck="false"></label>
-        <p class="fine">Kept in this browser only, and sent only to Hugging Face.</p>
-        <div class="server-status" id="hfStatus" role="status" aria-live="polite"></div>
-        <div class="dialog-actions">
-          <button class="btn btn-ghost" type="button" id="hfForget">Remove token</button>
-          <button class="btn btn-ghost" value="close" type="submit">Close</button>
-          <button class="btn btn-primary" type="button" id="hfUse">Use Hugging Face</button>
-        </div>
-      </div>
-
-      <div class="route-pane" data-pane="server" hidden>
-        <p class="dialog-sub">Start the team's model server (for example on a free Colab GPU with <a id="colabLink" target="_blank" rel="noopener">this notebook</a>), then paste the address it prints. It runs ACE-Step with the team's LoRA when its weights are configured, MusicGen with all three strengths, and the VAE. Uploads you transform there are sent to that server.</p>
-        <label class="field"><span>Server address</span><input type="url" id="serverUrl" placeholder="https://something.trycloudflare.com" autocomplete="off" spellcheck="false"></label>
-        <label class="field"><span>Access key (if the server prints one)</span><input type="password" id="serverKey" autocomplete="off"></label>
-        <div class="server-status" id="serverStatus" role="status" aria-live="polite"></div>
-        <div class="dialog-actions">
-          <button class="btn btn-ghost" type="button" id="serverDisconnect">Disconnect</button>
-          <button class="btn btn-ghost" value="close" type="submit">Close</button>
-          <button class="btn btn-primary" type="button" id="serverConnect">Connect</button>
-        </div>
-      </div>
-    </form>
-  </dialog>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/config.js?v=dev"></script>
@@ -436,16 +390,8 @@ loss:      L1(target, output) + β·KL + γ·CrossEntropy(genre from z<sub>s</su
   <script src="js/player.js?v=dev"></script>
   <script src="js/wheel.js?v=dev"></script>
   <script src="js/charts.js?v=dev"></script>
-  <script src="js/server.js?v=dev"></script>
-  <script src="js/hf.js?v=dev"></script>
+  <script src="js/wav.js?v=dev"></script>
   <script src="js/vae/vae.js?v=dev"></script>
-  <script src="js/midi/analyse.js?v=dev"></script>
-  <script src="js/midi/arranger.js?v=dev"></script>
-  <script src="js/midi/genres.js?v=dev"></script>
-  <script src="js/midi/models.js?v=dev"></script>
-  <script src="js/midi/render.js?v=dev"></script>
-  <script src="js/midi/export.js?v=dev"></script>
-  <script src="js/midi/pipeline.js?v=dev"></script>
   <script src="js/views.js?v=dev"></script>
   <script src="js/app.js?v=dev"></script>
 </body>

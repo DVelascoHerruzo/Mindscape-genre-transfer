@@ -1,9 +1,12 @@
 # Mindscape model server
 
-A small FastAPI server that runs the models the static site cannot run: **ACE-Step 1.5 + LoRA**
-and **MusicGen-Melody** (both need a GPU), plus the **VAE** (CPU is fine). The site on GitHub Pages
-connects to it from the **GPU server** button. Without a server, the site still runs the VAE and
-the MIDI baseline in the browser and plays the pre-rendered gallery.
+A small FastAPI server that runs **ACE-Step 1.5 + LoRA** and **MusicGen-Melody** (both need a GPU),
+plus the **VAE** (CPU is fine). It is the team's experiment tool for rendering takes on a GPU.
+
+> **The published site does not use it.** The site runs the VAE in the browser and plays the
+> examples the team rendered with ACE-Step + LoRA and MusicGen. The connect button and `?server=`
+> links described below belong to an earlier version of the site; to use the server today, call
+> its API directly (§ API).
 
 The contract (ids, presets, API) is in [`docs/CONSTITUTION.md`](../docs/CONSTITUTION.md) §3–4.
 Genres, presets and the strength → parameter mapping are read from [`site/js/config.js`](../site/js/config.js),

@@ -4,29 +4,28 @@
 
 Live site: <https://dvelascoherruzo.github.io/Mindscape-genre-transfer/> · Code: this repository · Presentation: the team's Canva deck
 
-> **Before submitting, the team fills in three things** (search for "To complete"): the authors and contributions (§13), and the ACE-Step LoRA training data and settings (§3.2, §5.5). They are not stored with the files this report was written from, and the report does not guess them.
+> **Before submitting, the team fills in** (search for "To complete"): the authors and contributions (§13), the ACE-Step LoRA training data and settings (§3.2, §5.5), and the ACE-Step and MusicGen results from their notebooks. They are not stored with the files this report was written from, and the report does not guess them. Paste-ready sections for the team document (orchestra GPT, web architecture, deployment strategy, ethics, lessons learned, conclusion) are in [`written/`](written/).
 
 ---
 
 ## Abstract
 
-We built a system that moves a piece of music into another genre (classical, jazz, metal or pop) while keeping its melody and structure. We built it three ways and compared them on the same inputs:
+We built a system that moves a piece of music into another genre while keeping its melody and structure. We built it four ways:
 
 1. **VAE**, a content/style variational autoencoder on log-mel spectrograms that we designed and trained from scratch (8.05 M parameters). It runs in the browser.
 2. **ACE-Step 1.5**, an open latent diffusion transformer, used through its *Cover* task and fine-tuned by the team with genre LoRA adapters.
 3. **MusicGen-Melody**, an autoregressive transformer that re-plays the input's chromagram in the genre a text prompt asks for.
+4. **Orchestra GPT**, which turns a pop song into a classical orchestra arrangement: pretrained tools read the singer, chords and band, and a GPT-2 we trained from scratch on 986 orchestral MIDI pieces (3.47 M parameters) writes the orchestra around the melody (§4.5).
 
-A symbolic MIDI pipeline serves as a fourth, baseline method.
+The first three work on sound and share four genres (classical, jazz, metal, pop). The orchestra GPT works on notes and does one direction, pop → orchestra. Together they cover the families of generative model in the course: a variational autoencoder (sessions 10–11), a latent diffusion model (session 23) and autoregressive transformers (sessions 17 and 21), one used as released and one trained by us. The report follows the brief's roadmap for each of them in turn (§1.3).
 
-The three models come from the three families of generative model in the course: a variational autoencoder (sessions 10–11), a latent diffusion model (session 23) and an autoregressive transformer (sessions 17 and 21). The report follows the brief's roadmap for each of them in turn (§1.3).
-
-Transfer has two goals that pull against each other, so we measure both, with judges none of the models was tuned on: **notes kept** (chroma similarity to the source) and **target genre reached** (an independent genre judge; CLAP zero-shot on real recordings).
+Transfer has two goals that pull against each other, so we measure both against a floor and a ceiling:
 
 - **VAE, held-out pieces (synthesised audio):** it closes most of the gap between the unchanged input and re-instrumented references. On the test split, the combined score is 0.371 against 0.143 for the unchanged input and 0.471 for the references.
-- **Gallery of real recordings (12 directions):** MusicGen reaches the target genre most often (CLAP 0.47) while keeping as many notes as the others (chroma 0.46). The VAE reaches 0.27 and ACE-Step 0.19.
-- **ACE-Step on our own GPU:** the amount of change is controlled by a parameter whose default (0) discards the source entirely. Sweeping it gives a clean trade-off curve.
+- **Orchestra GPT, unseen classical music:** it keeps 95% of the tune and matches the real composers on chord fit (0.747 vs 0.749), silence and instrument balance, where a simple rule is too tidy.
+- **ACE-Step + LoRA and MusicGen:** evaluated in the team's notebooks (to complete). Their example renders are on the site.
 
-Everything runs from one static website: the VAE and the baseline run in the visitor's browser, and the two large models run on Hugging Face Spaces or on a GPU server the team connects.
+The static website runs the VAE in the visitor's browser and plays the team's ACE-Step and MusicGen examples; nothing is uploaded.
 
 ---
 
@@ -65,7 +64,7 @@ This gives the central trade-off of the project: **the stronger the change, the 
 
 ### 1.3 The brief, mapped to this report
 
-The brief's roadmap applies to each of the three models, so every section covers them in turn.
+The brief's roadmap applies to each of the three audio models, so every section covers them in turn.
 
 | Brief roadmap item | VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
 |---|---|---|---|
@@ -78,14 +77,16 @@ The brief's roadmap applies to each of the three models, so every section covers
 | Evaluate | §8.2, §8.3 | §5.4, §8.3 | §5.6, §8.3 |
 | Code | `model/vae/`, `site/js/vae/` | `server/backends/acestep.py` | `server/backends/musicgen.py` |
 
-Shared by all three:
+The fourth approach, the orchestra GPT, follows the same roadmap in §4.5 (data, model choice, training, evaluation); its code is `orchestra/`.
+
+Shared by all:
 - the literature review: §2, with the full review in [`LITERATURE_REVIEW.md`](LITERATURE_REVIEW.md) (84 references);
 - the judges and metrics: §5.3, §6.4 and §8.1;
 - the system: §9;
 - ethical considerations: §10;
 - the deliverables: this report, this repository, and the presentation (in the team's Canva), together with the live site.
 
-### 1.4 Three models, three families from the course
+### 1.4 Four approaches, three families from the course
 
 | | VAE | ACE-Step 1.5 + LoRA | MusicGen-Melody |
 |---|---|---|---|
@@ -97,12 +98,15 @@ Shared by all three:
 | What keeps the piece | The content code `z_c` | Starting from a noised copy of the source | The upload's chromagram |
 | Where the style lives | The style code `z_s`, extracted from audio | Caption embedding + LoRA weights | Caption embedding |
 | Strength control | Style mix *s* | `cover_noise_strength` | Classifier-free guidance |
-| Runs | In the browser, or on the server | On a GPU: our server or a Hugging Face Space | On a GPU: our server or a Hugging Face Space |
+| Runs | Live in the browser (site), or on the server | On a GPU (team notebooks, our server); the site plays the team's renders | On a GPU (team notebooks, our server); the site plays the team's renders |
+
+The **orchestra GPT** is a fourth approach in the autoregressive family: a GPT-2 (4 layers, width 256, 3.47 M parameters) that we trained from scratch on symbolic music tokens, self-supervised from classical scores (§4.5).
 
 We explain each model through the course notebook it extends:
 - the VAE is the Fashion-MNIST VAE of sessions 10–11, split into two latents (§4.2);
 - ACE-Step is a latent diffusion pipeline like the Stable Diffusion one of session 23, and its LoRA is the fine-tuning route that notebook ends on (§4.3);
-- MusicGen is the mini-GPT of sessions 17 and 21, with audio tokens in place of words (§4.4).
+- MusicGen is the mini-GPT of sessions 17 and 21, with audio tokens in place of words (§4.4);
+- the orchestra GPT is the same mini-GPT, with note tokens in place of words, trained by us (§4.5).
 
 ---
 
@@ -174,7 +178,7 @@ The first three sources are those suggested in the course brief; jazz was added 
 
 **What we prepare: the input.** Our server (`server/backends/musicgen.py`, using the `transformers` library) prepares each upload in three steps:
 
-1. **Audio.** Mix to mono, resample to 32 kHz and keep the first 30 s. The public Hugging Face Space keeps 15 s.
+1. **Audio.** Mix to mono, resample to 32 kHz and keep the first 30 s.
 2. **Melody.** Compute a 12-bin chromagram, the energy of each pitch class over time. Keep only the strongest pitch class in each frame: a one-hot "melody" that carries the notes but not the texture of the recording. The library can compute it after removing drums and bass with Demucs; we pass the full mix.
 3. **Text.** Encode the genre caption with a T5 text encoder.
 
@@ -191,9 +195,12 @@ One clip per direction is enough to illustrate but not to test significance; we 
 | MusicNet MIDI | CC BY 4.0 | VAE training; renders not published |
 | Kaggle pop MIDI, metal-midi, Lakh jazz MIDI | Arrangements of copyrighted songs | VAE training only; never published, not even as renders |
 | GTZAN | Research collection; rights stay with the rights holders | LoRA training (§3.2); 8 excerpts published in the gallery for non-commercial teaching and research, with credit and takedown on request |
-| FluidR3_GM soundfont | MIT (VAE renders); CC BY 3.0 (browser baseline) | Rendering |
-| ACE-Step 1.5 | MIT (code and weights) | Fine-tuned with LoRA; run on our server and its public Space |
+| FluidR3_GM soundfont | MIT | Rendering the VAE's training audio |
+| ACE-Step 1.5 | MIT (code and weights) | Fine-tuned with LoRA; rendered by the team on a GPU |
 | MusicGen-Melody | Code MIT; weights CC BY-NC 4.0 (non-commercial) | Run as released, non-commercially |
+| drengskapur/midi-classical-music | MIT | Orchestra GPT training (§4.5) |
+| Demucs; Basic Pitch | MIT; Apache-2.0 | Orchestra GPT song reading (pretrained) |
+| Three commercial pop songs | Copyrighted | Short excerpts to test the orchestra GPT; songs and outputs never published |
 
 ---
 
@@ -207,7 +214,7 @@ One clip per direction is enough to illustrate but not to test significance; we 
 | Waveform VAE | RAVE (Caillon & Esling, 2021) | Rejected: days to weeks of training per genre, and it works best on single-instrument audio, not full mixes (plan §2) |
 | Latent diffusion / flow transformer | **ACE-Step 1.5** (MIT); Stable Audio 3 / Open 1.0 | **ACE-Step 1.5 chosen**: MIT licence, a documented *Cover* task with a strength control, LoRA fine-tuning support, and it fits a consumer GPU (§4.3). Stable Audio 3 audio-to-audio was the backup; one primary model kept the team from splitting across four |
 | Autoregressive codec-token transformer | **MusicGen-Melody** (Copet et al., 2023) | **Chosen as the comparison**: it conditions on the input's melody (chromagram), a different transfer principle from Cover (§4.4) |
-| Symbolic (MIDI) pipeline | Transcription → re-arrangement → synthesis | **Kept as a baseline** (§4.5): it changes composition fully but loses the original sound |
+| Symbolic (MIDI) generation | A transformer that writes new parts from a melody and chords | **Built as the orchestra GPT** (§4.5): it changes the composition and the instruments completely, for one direction (pop → orchestra) |
 
 ### 4.2 VAE (designed and trained by us)
 
@@ -306,9 +313,33 @@ Three details matter for transfer:
 
 Code MIT; weights CC BY-NC 4.0 (non-commercial).
 
-### 4.5 MIDI baseline (pretrained parts, not trained by us)
+### 4.5 Orchestra GPT (designed and trained by us)
 
-Basic Pitch (Bittner et al., 2022) transcribes the clip to MIDI. Our analysis then finds the beats, key, chords and melody, and a recipe per genre writes new parts on the song's beat grid. At *Bold*, it adds Magenta's Coconet, DrumsRNN, GrooVAE and ImprovRNN. A soundfont renders the result. It changes the arrangement completely but discards the original sound, so it marks the far end of the trade-off.
+*William. Full write-up: [`written/GPT_ORCHESTRA.md`](written/GPT_ORCHESTRA.md); code and notebook: `orchestra/`.*
+
+**Idea.** There is no dataset of "pop song → orchestra version", but every orchestral score contains its own tune and chords. We take them out of real scores and train a GPT to write the orchestra back (self-supervised).
+
+**Data.** 4,796 classical MIDI files (drengskapur/midi-classical-music, MIT); the 986 orchestral pieces are kept. Tune = the highest line; chords = the nearest major or minor chord every 2 beats. Pieces are cut into 2-bar examples and split by piece: 888 / 49 / 49 pieces, 61,158 / 2,751 / 3,728 examples. Notes become words (`pos4` when, `strings60` who and which note, `len4` how long); the model reads the 4 chords, the tune and the end of the previous bars, and writes the next 2 bars.
+
+**Model choice.** GPT-2 trained from scratch; the size is chosen by successive halving on validation loss: four sizes to step 300 (tiny 3.093, deep 3.063, wide 2.793, big 2.840), the best two to step 900 (wide 2.153, big 2.148), then big (4 layers × 256, 3,470,592 parameters) to step 3000 (1.384). About 80 minutes on a laptop (Apple M3).
+
+**Memory, and a shortcut we caught.** Continued training for 4,000 steps with the previous bars as memory lowered the validation loss to 0.862 (1.329 without memory). Training both tasks at once made the model copy its memory and ignore the tune: it kept 0.28 of the tune with the right tune and 0.21 with a wrong one. Tune first, then memory: 0.96 vs 0.22.
+
+**Evaluation** (50 excerpts from unseen test pieces; same bars before, chords and tune for all three):
+
+| | Real composer | Simple rule | Our GPT |
+|---|--:|--:|--:|
+| Tune kept | 1.000 | 1.000 | 0.949 |
+| Chord fit | 0.749 | 0.881 | 0.747 |
+| Silence | 0.122 | 0.010 | 0.134 |
+| Notes per beat | 6.79 | 4.85 | 7.80 |
+| Strings / brass / winds | 0.711 / 0.047 / 0.242 | 0.675 / 0.000 / 0.325 | 0.720 / 0.038 / 0.242 |
+
+Test loss 0.981. Except for the tune, closer to the real composer is better: the GPT is close on every score, while the rule never rests and has no brass.
+
+**From a song.** Demucs separates the singer; Basic Pitch transcribes notes (the loudest voice, without overtones); librosa finds beats and one chord per bar. A flute plays the melody, strings hold the chords, a harp plays the band's notes, and the GPT writes the rest, 16 candidates per 2 bars, keeping the one most like the band. FluidSynth renders it. Listening drove five fixes (one lead instrument, held notes, the loudest voice, 16 candidates, a flute instead of an oboe).
+
+**Limits.** It needs one clear singer and misses 15–20% of the sung notes; it knows only major and minor chords on a 4/4 grid; it remembers about 2 bars. The test songs are copyrighted, so their outputs are not published.
 
 ---
 
@@ -449,11 +480,11 @@ To judge real recordings without circularity, we use LAION-CLAP (Wu et al., 2023
 
 ## 7. The transfer mechanism
 
-| Preset | `strength` | VAE: style mix *s* | ACE-Step: `audio_cover_strength` / `cover_noise_strength` | MusicGen: guidance | MIDI baseline |
-|---|---|---|---|---|---|
-| Subtle | 0.4 | 0.4 | 0.6 / 0.4 | 2.0 | re-orchestrate the transcription |
-| Balanced | 0.7 | 0.7 | 0.4 / 0.3 | 3.0 | melody + new accompaniment |
-| Bold | 1.0 | 1.0 | 0.2 / 0.2 | 4.5 | + Magenta parts |
+| Preset | `strength` | VAE: style mix *s* | ACE-Step: `audio_cover_strength` / `cover_noise_strength` | MusicGen: guidance |
+|---|---|---|---|---|
+| Subtle | 0.4 | 0.4 | 0.6 / 0.4 | 2.0 |
+| Balanced | 0.7 | 0.7 | 0.4 / 0.3 | 3.0 |
+| Bold | 1.0 | 1.0 | 0.2 / 0.2 | 4.5 |
 
 The site's presets live in one file, `site/js/config.js`, which the server also reads. `cover_noise_strength` is server-only, in `server/presets.yaml`.
 
@@ -465,7 +496,7 @@ The site's presets live in one file, `site/js/config.js`, which the server also 
   - the caption and the upload's one-hot chromagram are the prefix;
   - the transformer samples new EnCodec tokens one step at a time;
   - guidance sets how hard the conditioning is followed.
-- **MIDI baseline.** Transcribe, re-arrange per genre, re-synthesise.
+- **Orchestra GPT.** Read the song's melody, chords and band; place flute, strings and harp by rule; the GPT writes the rest of the orchestra 2 bars at a time, conditioned on the tune and chords, and the candidate (of 16) closest to the band is kept (§4.5). Its "strength" is the choice among candidates, not a knob.
 
 ---
 
@@ -497,7 +528,9 @@ Headline: the mean over the 12 directions of the harmonic mean of judge and chro
 - **Toward classical fails under the first judge** (test 0.03–0.09) because of decoder blur (§5.3). Under the blur-robust judge it reaches 0.43–0.50 (references 0.41–0.57).
 - Toward metal from jazz and pop stays weak (0.24–0.32 vs 0.40 for the references, validation).
 
-### 8.3 All three models on real recordings (the gallery)
+### 8.3 Supplementary: automatic scores of the gallery renders
+
+> These are **automatic scores computed afterwards on the gallery files** (chroma and CLAP zero-shot), not results from the team's ACE-Step and MusicGen notebooks, which are the primary evaluation of those two models (to complete). They are kept here for the record and are **not** used on the site or in the presentation.
 
 Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.json`).
 
@@ -553,22 +586,23 @@ Means over the 12 directions; one 29 s clip per direction (`site/demo/metrics.js
 
 ### 9.1 Architecture
 
+Full write-up: [`written/WEB_ARCHITECTURE.md`](written/WEB_ARCHITECTURE.md); deployment: [`written/DEPLOYMENT_STRATEGY.md`](written/DEPLOYMENT_STRATEGY.md).
+
 ```
-GitHub Pages (static site/)                                  Model server (server/, FastAPI) — optional
-┌──────────────────────────────────────────────────────┐     ┌────────────────────────────────────────┐
-│ Upload or demo clip → decode in the browser            │     │ GET /health · POST /jobs · GET /jobs/id │
-│  ├─ VAE: ONNX encoder/decoder + mel + Griffin-Lim       │     │ backends: vae · musicgen · ace-step     │
-│  │       in a Web Worker  → runs on any upload          │ ──► │ one-at-a-time GPU queue, 30 s / 20 MB  │
-│  ├─ MIDI baseline: Basic Pitch + Magenta → local        │     │ Colab notebook or start_local.ps1      │
-│  ├─ ACE-Step, MusicGen → Hugging Face Spaces (free)     │     └────────────────────────────────────────┘
-│  │                       or the team's GPU server       │
-│  └─ Gallery: 4 sources × 3 targets × 3 models + refs    │
+GitHub Pages (static site/)                                   Team tools (not used by the site)
+┌──────────────────────────────────────────────────────┐      ┌──────────────────────────────────────┐
+│ Upload or demo clip → decode in the browser            │      │ server/: FastAPI GPU server          │
+│  ├─ VAE (live): ONNX encoder/decoder + mel +            │      │   (vae · musicgen · ace-step)        │
+│  │   Griffin-Lim in a Web Worker → any clip             │      │ team notebooks: ACE-Step + LoRA,     │
+│  ├─ ACE-Step + LoRA, MusicGen: the team's renders       │      │   MusicGen renders                   │
+│  │   (4 demo clips × 3 targets), played from the wheel  │      │ orchestra/: Python package + notebook│
+│  └─ Compare: 4 sources × 3 targets × 3 models + refs    │      └──────────────────────────────────────┘
 └──────────────────────────────────────────────────────┘
 ```
 
 - **The VAE runs in the browser.** `vae/export_web.py` exports the encoder and decoder to ONNX (opset 17) with the normalisation, filterbank, centroids and PCA. The mel transform, windowing, NNLS mel inversion and Griffin-Lim are ported to JavaScript (`site/js/vae/dsp.js`) and checked against PyTorch: mel error 7e-4 and transfer error 4e-5 on a 29 s clip; ONNX vs PyTorch < 1e-4.
-- **The large models run where a GPU is.** By default, the site sends the clip to the public Hugging Face Spaces (`site/js/hf.js`). A *Run on* switch moves them to the team's own server (`server/`), which runs the LoRA and every preset. The site states where a clip goes before sending it.
-- **One source of truth.** Genres, presets, methods and captions live in `site/js/config.js`, which the server also reads. `docs/CONSTITUTION.md` holds the contracts (adapter interface, HTTP API, data schemas) and the honesty rules for the site.
+- **The large models are shown through the team's renders.** They need a GPU, the free Hugging Face Spaces have small quotas and no LoRA, and a GPU server costs money to keep online. Choosing ACE-Step or MusicGen in the Studio turns the wheel into a player for their examples, next to a real clip of each genre.
+- **One source of truth.** Genres, presets, methods and captions live in `site/js/config.js`, which the server also reads. `docs/CONSTITUTION.md` holds the contracts and the honesty rules for the site.
 
 ### 9.2 Repository map
 
@@ -576,16 +610,17 @@ GitHub Pages (static site/)                                  Model server (serve
 |---|---|
 | `model/vae/` | Data preparation, the VAE, training, evaluation, judges, transfer and ONNX export (§3–§8) |
 | `model/tests/` | 91 unit tests (data, audio, networks, training, transfer, vocoder) |
-| `server/` | FastAPI server, backends (`vae`, `musicgen`, `acestep`, `mock`), presets, Colab notebook, `start_local.ps1` for a local GPU |
+| `orchestra/` | The orchestra GPT: data, training, evaluation, song → orchestra, tests and the notebook (§4.5) |
+| `server/` | The team's GPU experiment server: FastAPI, backends (`vae`, `musicgen`, `acestep`, `mock`), presets, Colab notebook, `start_local.ps1` |
 | `scripts/` | `build_demo.py` (gallery and metrics), `check_site.py` (consistency checks), `parity/` (JS vs PyTorch) |
-| `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, MIDI pipeline, Hugging Face and server clients) |
-| `docs/` | This report, the literature reviews, the plan, the constitution |
+| `site/` | The static website: `index.html`, `css/`, `js/` (app, VAE worker, wheel, player) |
+| `docs/` | This report, `written/` (sections for the team document), the literature reviews, the plan, the constitution |
 
 ### 9.3 Quality and reproducibility
 
 - **Tests:** 91 unit tests in `model/` (6 skipped without optional tools), JavaScript-vs-PyTorch parity checks, and `scripts/check_site.py`.
 - **Continuous integration:** `site-check.yml` runs on every pull request (syntax, JSON, manifest paths, config sync). The site deploys only when a pull request into `prod` is merged.
-- **Browser tests:** a headless-Chrome script checked the Studio (gallery, upload, VAE, MIDI, both GPU routes), every page and the phone layout, with 0 console errors.
+- **Browser tests:** a headless-Chrome script checked the Studio (demo clip, upload, VAE, the ACE-Step and MusicGen examples, the reference clip), every page and the phone layout, with 0 console errors.
 - **Determinism:** data preparation is seeded; runs are named and their decision rules written before scoring.
 
 ---
@@ -595,10 +630,10 @@ GitHub Pages (static site/)                                  Model server (serve
 | Risk | Where it arises | What we did | What remains |
 |---|---|---|---|
 | **Copyright in training data** | The pop, metal and jazz MIDI files are arrangements of copyrighted songs; GTZAN contains commercial recordings | MIDI used for training only, never published, not even as renders. 8 GTZAN excerpts published for non-commercial teaching and research, with credit and takedown on request. A licence log (§3.5) | A model trained on copyrighted material is itself a legal grey zone; the project stays non-commercial |
-| **Imitation and consent** | Style transfer can imitate a specific artist | Targets are broad genres, not artists; no voice models; captions are genre descriptions | The free-text prompt can name an artist. A deployed product would need a filter and an opt-out list |
+| **Imitation and consent** | Style transfer can imitate a specific artist | Targets are broad genres, not artists; no voice models; captions are genre descriptions; the orchestra GPT learnt from public-domain composers | A deployed product with free-text prompts would need a filter and an opt-out list |
 | **Misattribution and misinformation** | A "cover" can be passed off as an original performance | Downloads are named with the method and genre (`…_mindscape-<method>-<genre>.wav`); the site and repository document how every output was made | No audio watermark yet (e.g. AudioSeal); listed as future work |
-| **Privacy** | Users upload their own audio | The VAE and the MIDI baseline run on the device and upload nothing. The other two models send the clip only when the user presses Transform, and the site says where it goes. The server deletes temporary files after each job and listens on localhost unless deliberately exposed | Hugging Face's own policies apply to clips sent to its Spaces |
-| **Bias and representation** | Four Western genres; synthetic training audio; a Western-centric CLAP judge | Stated wherever results appear; judges validated on real clips (CLAP 7/8; VAE classifier 2/8, shown as such) | Results say little about other musical traditions. Genre labels are stereotypes ("metal = distortion") that the models reinforce |
+| **Privacy** | Users upload their own audio | The VAE runs on the device and nothing is uploaded; the site's ACE-Step and MusicGen takes are pre-rendered files. The team's experiment server deletes temporary files after each job and listens on localhost unless deliberately exposed | A live server deployment would need a clear notice and deletion after each job |
+| **Bias and representation** | Four Western genres; synthetic training audio; Western classical scores for the orchestra GPT; a Western-centric CLAP judge | Stated wherever results appear; judges validated on real clips (CLAP 7/8; VAE classifier 2/8, shown as such) | Results say little about other musical traditions. Genre labels are stereotypes ("metal = distortion") that the models reinforce |
 | **Licences of the models** | MusicGen weights are CC BY-NC 4.0; BigVGAN was trained partly on MusicNet recordings | Licences shown on the site; MusicGen kept to non-commercial use; BigVGAN's training data disclosed | Any commercial use would need different weights |
 | **Honest evaluation** | Many runs and small validation sets invite over-claiming | Rules fixed before scoring; test split scored once; post hoc findings labelled; failures reported (toward classical, out of metal) | No blind listening test yet |
 | **Environmental cost** | GPU training and inference | A small model trained from scratch (minutes per run); large models reused rather than retrained; LoRA instead of full fine-tuning | Free GPU Spaces hide their energy cost from users |
@@ -610,6 +645,7 @@ GitHub Pages (static site/)                                  Model server (serve
 **Limitations**
 
 1. **The VAE learnt from synthesised audio only**, so it sounds best on MIDI-like input and transfers less on real recordings.
+1. **The orchestra GPT needs one clear singer** (15–20% of sung notes missed), knows only major and minor chords on a 4/4 grid, and remembers about 2 bars; its songs were judged by ear, mostly by one listener.
 2. **Decoder blur and the Griffin-Lim vocoder** limit the VAE's sound quality, and blur hides classical timbre from the first judge.
 3. **One clip per direction** in the cross-model comparison, and a zero-shot judge: the comparison is illustrative, not significant.
 4. **The team's LoRA gallery settings were not stored**, so its outputs cannot be reproduced exactly, and the LoRA vs prompt-only comparison is still open.
@@ -627,16 +663,14 @@ GitHub Pages (static site/)                                  Model server (serve
 
 ## 12. Conclusion
 
-We built a working genre-transfer system three ways, one from each family of generative model in the course, and measured each one on the same two axes:
-- a variational autoencoder we designed and trained;
-- a latent diffusion model we fine-tuned;
-- an autoregressive transformer we conditioned.
+We built genre transfer four ways and measured the two we trained from scratch against a floor and a ceiling (full text: [`written/CONCLUSION.md`](written/CONCLUSION.md)):
+- a **variational autoencoder** we designed and trained, which separates content from style in sound and runs in a browser (test 0.371 vs 0.143 unchanged and 0.471 references);
+- an **orchestra GPT** we designed and trained, which writes an orchestra around a tune with no paired data, by self-supervision on classical scores (95% of the tune kept; chord fit 0.747 vs 0.749 for real composers);
+- a **latent diffusion model** the team fine-tuned with LoRA, and an **autoregressive transformer** conditioned on the melody: the most realistic sound, at the cost of a GPU.
 
-- **Designing a model ourselves taught us what "style" can mean inside a network.** Forcing timbre out of the content code and into a pooled style code gives a controllable, interpretable style space. Paired training was needed before it changed instruments rather than copying them.
-- **Large pretrained models transfer further on real recordings.** MusicGen gave the best balance of genre reached and notes kept.
-- **Their behaviour hinges on settings and code paths that are easy to get wrong.** A default that discards the source (ACE-Step) and a library bug that dropped all conditioning (MusicGen) both produced plausible-sounding music that was not a transfer at all. They were caught only because every output was measured for notes kept as well as genre reached.
-
-That is the project's main lesson: **genre transfer is a trade-off, and it has to be measured on both axes, with judges that are themselves checked.**
+- **Designing models ourselves taught us what "style" can mean inside a network.** Forcing timbre out of the VAE's content code gives a controllable style space; giving the GPT the tune and chords leaves it only the orchestra to learn.
+- **Training order and checks matter.** Paired examples made the VAE change instruments instead of copying them; teaching the tune before the memory stopped the GPT copying itself, which only a wrong-tune test revealed.
+- **Genre transfer is a trade-off** between sounding like the new genre and staying the same piece. It has to be measured on both axes, against a floor (do nothing, or a simple rule) and a ceiling (real music), and listened to.
 
 ---
 
@@ -646,7 +680,9 @@ That is the project's main lesson: **genre transfer is a trade-off, and it has t
 
 | Member | Role | Main contributions |
 |---|---|---|
-| | | |
+| David | Website | The static site, the VAE in the browser, the example player, the experiment server, deployment |
+| William | Orchestra GPT | Data, model selection, training, evaluation and song pipeline of the orchestra GPT (§4.5) |
+| *(to complete)* | | |
 
 ---
 

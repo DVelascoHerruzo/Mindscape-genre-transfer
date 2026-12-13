@@ -9,7 +9,9 @@ Checks that:
     (the site is served from /Mindscape-genre-transfer/ on GitHub Pages);
   * every local stylesheet and script in index.html ends in ?v=dev, which the deploy stamps with the
     commit, so a browser never mixes a new page with cached old CSS/JS;
-  * server/presets.yaml covers every genre and every server model in config.js;
+  * every model that does not run in the browser (ACE-Step + LoRA, MusicGen: the site plays the team's
+    examples) has an example for every demo clip and every other genre;
+  * server/presets.yaml (the team's experiment server, not used by the site) covers every genre and server model;
   * no file under site/ is a WAV or over GitHub's 100 MB limit.
 Exits 1 with a list of problems, 0 when everything passes. Never changes anything.
 """
@@ -119,6 +121,17 @@ def main():
                         if target not in genres or target == s.get("genre"):
                             problem(f"{where}: bad target {target!r} for {model}")
                         site_file(url, f"{where} → {model}/{target}")
+            for m in cfg["methods"]:
+                if "browser" in m["runs"]:
+                    continue
+                for s in manifest.get("sources", []):
+                    have = set((s.get("outputs") or {}).get(m["id"], {}))
+                    want = set(genres) - {s.get("genre")}
+                    if have != want:
+                        problem(f"manifest source {s.get('id')}: {m['id']} examples {sorted(have)} should be {sorted(want)}")
+            for g in genres:
+                if g not in manifest.get("references", {}):
+                    problem(f"manifest references: missing {g} (the Studio offers it next to the examples)")
             for g, url in manifest.get("references", {}).items():
                 if g not in genres:
                     problem(f"manifest reference: unknown genre {g!r}")
@@ -136,21 +149,6 @@ def main():
         for g in genres:
             if g not in (cfg.get("captions") or {}):
                 problem(f"config.js captions: missing {g}")
-        hf = cfg.get("hf") or {}
-        for k in ("client", "tokens", "models"):
-            if k not in hf:
-                problem(f"config.js hf: missing {k}")
-        if not str(hf.get("client", "")).startswith("https://cdn.jsdelivr.net/npm/@gradio/client@"):
-            problem("config.js hf.client must be a pinned @gradio/client build on jsDelivr")
-        for m in cfg["methods"]:
-            if "hf" in m["runs"]:
-                spec = (hf.get("models") or {}).get(m["id"]) or {}
-                for k in ("space", "endpoint", "short", "expect_seconds", "note"):
-                    if k not in spec:
-                        problem(f"config.js hf.models.{m['id']}: missing {k}")
-        for m in (hf.get("models") or {}):
-            if m not in methods or "hf" not in methods[m]["runs"]:
-                problem(f"config.js hf.models.{m}: the method must list \"hf\" in runs")
         for m in server_models:
             if m not in presets:
                 problem(f"server/presets.yaml: no section for server model {m!r}")

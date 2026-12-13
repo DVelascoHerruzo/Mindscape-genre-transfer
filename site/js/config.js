@@ -1,10 +1,9 @@
-/* Single source of truth for genres, methods, strength presets, captions and the Hugging Face routes (docs/CONSTITUTION.md §3).
+/* Single source of truth for genres, models, strength presets and captions (docs/CONSTITUTION.md §3).
    Everything after "window.MS_CONFIG =" must stay strict JSON: server/app.py and
    scripts/check_site.py parse this file. No comments, single quotes or trailing commas inside. */
 window.MS_CONFIG = {
   "version": 2,
   "repo": "https://github.com/DVelascoHerruzo/Mindscape-genre-transfer",
-  "colab": "https://colab.research.google.com/github/DVelascoHerruzo/Mindscape-genre-transfer/blob/prod/server/colab/Mindscape_model_server.ipynb",
   "limits": { "max_seconds": 30, "max_mb": 20 },
   "original": { "label": "Original", "palette": "green", "accent": "#2ee59d" },
   "genres": [
@@ -18,30 +17,6 @@ window.MS_CONFIG = {
     "jazz": "jazz, swing feel, saxophone, upright bass, piano comping, brushed drums",
     "metal": "heavy metal, distorted electric guitars, fast double kick drums, aggressive",
     "pop": "modern pop, catchy, punchy drums, bright synths and bass, polished production"
-  },
-  "hf": {
-    "client": "https://cdn.jsdelivr.net/npm/@gradio/client@2.9.0/dist/browser.js",
-    "tokens": "https://huggingface.co/settings/tokens",
-    "models": {
-      "ace-step-lora": {
-        "space": "ACE-Music/Ace-Step-v1.5",
-        "endpoint": "/generation_wrapper",
-        "dit": "acestep-v15-turbo",
-        "steps": 8,
-        "instruction": "Generate audio semantic tokens based on the given conditions:",
-        "short": "ACE-Step base",
-        "expect_seconds": 90,
-        "note": "the base ACE-Step 1.5 turbo model, without the team's LoRA"
-      },
-      "musicgen": {
-        "space": "facebook/MusicGen",
-        "endpoint": "/predict_batched",
-        "seconds": 15,
-        "short": "MusicGen",
-        "expect_seconds": 60,
-        "note": "musicgen-stereo-melody on the first 15 s, guidance fixed at 3.0 (the strength setting has no effect there)"
-      }
-    }
   },
   "presets": [
     { "id": "subtle", "label": "Subtle", "strength": 0.4 },
@@ -63,8 +38,8 @@ window.MS_CONFIG = {
       "label": "ACE-Step 1.5 + LoRA",
       "short": "ACE-Step",
       "kind": "model",
-      "tagline": "Latent diffusion transformer, fine-tuned with genre LoRAs",
-      "runs": ["hf", "server", "gallery"],
+      "tagline": "Latent diffusion, fine-tuned with genre LoRAs · the team's examples",
+      "runs": ["server", "gallery"],
       "params": { "subtle": { "audio_cover_strength": 0.6 }, "balanced": { "audio_cover_strength": 0.4 }, "bold": { "audio_cover_strength": 0.2 } }
     },
     {
@@ -72,18 +47,9 @@ window.MS_CONFIG = {
       "label": "MusicGen",
       "short": "MusicGen",
       "kind": "model",
-      "tagline": "Autoregressive transformer with melody conditioning",
-      "runs": ["hf", "server", "gallery"],
+      "tagline": "Melody-conditioned transformer · the team's examples",
+      "runs": ["server", "gallery"],
       "params": { "subtle": { "guidance_scale": 2.0 }, "balanced": { "guidance_scale": 3.0 }, "bold": { "guidance_scale": 4.5 } }
-    },
-    {
-      "id": "midi",
-      "label": "MIDI baseline",
-      "short": "MIDI",
-      "kind": "baseline",
-      "tagline": "Transcribe, re-arrange, re-render (pretrained parts, not trained by us)",
-      "runs": ["browser"],
-      "params": { "subtle": { "recipe": "subtle" }, "balanced": { "recipe": "balanced" }, "bold": { "recipe": "bold" } }
     }
   ]
 };
